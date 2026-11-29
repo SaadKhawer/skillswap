@@ -96,19 +96,31 @@ enum ReportContextType {
   OTHER
 }
 
+enum AiSuggestionType {
+  LEARN
+  TEACH
+}
+
+enum EmailStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
 // ═══════════════════════════════════════════════════════════════
 // USER & PROFILE
 // ═══════════════════════════════════════════════════════════════
 
 model User {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  password     String
-  role         UserRole   @default(STUDENT)
-  status       UserStatus @default(ACTIVE)
-  lastActiveAt DateTime?  @map("last_active_at")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  password           String
+  role               UserRole   @default(STUDENT)
+  status             UserStatus @default(ACTIVE)
+  emailNotifications Boolean    @default(true) @map("email_notifications")
+  lastActiveAt       DateTime?  @map("last_active_at")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
 
   // Auth tokens
   refreshToken       String?   @map("refresh_token")
@@ -149,6 +161,10 @@ model User {
   // Admin Audit Logs
   adminActions     AdminAuditLog[] @relation("AdminActor")
   adminTargetLogs  AdminAuditLog[] @relation("AdminTarget")
+
+  // AI Suggestions & Email Logs
+  aiSuggestions AiSuggestion[]
+  emailLogs     EmailLog[]
 
   @@index([email])
   @@index([status])
@@ -378,6 +394,7 @@ model Session {
   duration    Int? /// planned duration in minutes
   location    String? /// room name or address for in-person
   meetingLink String? @map("meeting_link") /// URL for online sessions
+  meetingRoom String? @map("meeting_room") /// Jitsi room slug for online sessions
   notes       String?
 
   teacherId String @map("teacher_id")
@@ -524,4 +541,48 @@ model AdminAuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("admin_audit_logs")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI SKILL SUGGESTIONS (GEMINI)
+// ═══════════════════════════════════════════════════════════════
+
+model AiSuggestion {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillName String           @map("skill_name")
+  category  String?
+  type      AiSuggestionType @default(LEARN)
+  reason    String
+  source    String           @default("GEMINI")
+  dismissed Boolean          @default(false)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, dismissed])
+  @@map("ai_suggestions")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EMAIL NOTIFICATION LOGS (NODEMAILER)
+// ═══════════════════════════════════════════════════════════════
+
+model EmailLog {
+  id             String      @id @default(uuid())
+  userId         String?     @map("user_id")
+  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  recipientEmail String      @map("recipient_email")
+  subject        String
+  eventType      String      @map("event_type")
+  status         EmailStatus @default(SENT)
+  error          String?
+  sentAt         DateTime?   @map("sent_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("email_logs")
 }

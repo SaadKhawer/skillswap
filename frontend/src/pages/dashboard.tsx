@@ -11,6 +11,7 @@ import {
 } from '@/components/ui';
 import { LearningActivityChart } from '@/components/dashboard/learning-activity-chart';
 import { ProgressRing } from '@/components/dashboard/progress-ring';
+import { AiSuggestionsCard } from '@/components/ai/ai-suggestions';
 import { SendRequestDialog } from '@/components/exchange/send-request-dialog';
 import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
@@ -828,7 +829,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ═══════════════ ROW 4: Learning Activity Analytics Chart ═══════════════ */}
+      {/* ═══════════════ ROW 4: AI Skill Suggestions (Gemini API) ═══════════════ */}
+      <AiSuggestionsCard />
+
+      {/* ═══════════════ ROW 5: Learning Activity Analytics Chart ═══════════════ */}
       <LearningActivityChart />
 
       {/* Send Exchange Request Dialog */}

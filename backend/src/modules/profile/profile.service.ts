@@ -1,10 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { EmailService } from '../../common/email/email.service';
 import { UpdateProfileDto } from './dto';
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emailService: EmailService,
+  ) {}
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -153,6 +157,29 @@ export class ProfileService {
     });
 
     return this.getProfile(userId);
+  }
+
+  async updateEmailPreferences(userId: string, emailNotifications: boolean) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { emailNotifications },
+    });
+    return { emailNotifications };
+  }
+
+  async getEmailLogs(userId: string) {
+    const [logs, user] = await Promise.all([
+      this.emailService.getUserEmailLogs(userId, 10),
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { emailNotifications: true },
+      }),
+    ]);
+    return {
+      smtpConfigured: this.emailService.isConfigured(),
+      emailNotifications: user?.emailNotifications ?? true,
+      logs,
+    };
   }
 
   private calculateCompletion(profile: any): number {

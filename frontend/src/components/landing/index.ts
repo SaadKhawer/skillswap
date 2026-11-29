@@ -1,7 +1,11 @@
 export { Navbar } from './navbar';
 export { HeroSection } from './hero-section';
-export { HowItWorks } from './how-it-works';
-export { SkillCategories } from './skill-categories';
+export { ProblemSolutionSection } from './problem-solution';
 export { PlatformBenefits } from './platform-benefits';
+export { SkillCategories } from './skill-categories';
+export { TaglineRevealSection } from './tagline-reveal';
+export { HowItWorks } from './how-it-works';
+export { ProofSection } from './proof-section';
+export { FaqSection } from './faq-section';
+export { FinalCtaSection } from './final-cta';
 export { Footer } from './footer';
-

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ExchangeRequestStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { EmailService } from '../../common/email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateExchangeRequestDto, QueryExchangeRequestsDto } from './dto';
 
@@ -41,7 +42,13 @@ export class ExchangeRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly emailService: EmailService,
   ) {}
+
+  private formatUserName(user?: { profile?: { firstName: string; lastName: string } | null }): string {
+    if (!user?.profile) return 'Student';
+    return `${user.profile.firstName} ${user.profile.lastName}`.trim() || 'Student';
+  }
 
   async create(senderId: string, dto: CreateExchangeRequestDto) {
     if (senderId === dto.receiverId) {
@@ -136,9 +143,7 @@ export class ExchangeRequestsService {
         data: { lastActiveAt: new Date() },
       });
 
-      const senderName = sender.profile
-        ? `${sender.profile.firstName} ${sender.profile.lastName}`.trim()
-        : 'A student';
+      const senderName = this.formatUserName(sender);
 
       const notif = await tx.notification.create({
         data: {
@@ -152,6 +157,23 @@ export class ExchangeRequestsService {
       });
 
       this.notificationsService.emitExisting(dto.receiverId, notif);
+      return {
+        request,
+        receiver,
+        senderName,
+        offeredSkill: senderTeaches.skill.name,
+        requestedSkill: receiverTeaches.skill.name,
+      };
+    }).then(async ({ request, receiver, senderName, offeredSkill, requestedSkill }) => {
+      await this.emailService.sendExchangeRequest({
+        userId: receiver.id,
+        toEmail: receiver.email,
+        toName: this.formatUserName(receiver),
+        senderName,
+        offeredSkill,
+        requestedSkill,
+        requestId: request.id,
+      });
       return request;
     });
   }
@@ -238,31 +260,32 @@ export class ExchangeRequestsService {
   }
 
   async accept(userId: string, id: string) {
-    return this.prisma.executeInTransaction(async (tx) => {
-      const request = await tx.exchangeRequest.findUnique({
+    const { updated, request, receiverName } = await this.prisma.executeInTransaction(async (tx) => {
+      const req = await tx.exchangeRequest.findUnique({
         where: { id },
         include: {
+          sender: { include: { profile: true } },
           receiver: { include: { profile: true } },
           offeredSkill: true,
           requestedSkill: true,
         },
       });
 
-      if (!request) {
+      if (!req) {
         throw new NotFoundException('Exchange request not found');
       }
 
-      if (request.receiverId !== userId) {
+      if (req.receiverId !== userId) {
         throw new ForbiddenException('Only the recipient can accept an exchange request');
       }
 
-      if (request.status !== ExchangeRequestStatus.PENDING) {
+      if (req.status !== ExchangeRequestStatus.PENDING) {
         throw new BadRequestException(
-          `Cannot accept a request with status "${request.status}"`,
+          `Cannot accept a request with status "${req.status}"`,
         );
       }
 
-      const updated = await tx.exchangeRequest.update({
+      const updatedReq = await tx.exchangeRequest.update({
         where: { id },
         data: {
           status: ExchangeRequestStatus.ACCEPTED,
@@ -271,52 +294,63 @@ export class ExchangeRequestsService {
         include: REQUEST_INCLUDE,
       });
 
-      const receiverName = request.receiver.profile
-        ? `${request.receiver.profile.firstName} ${request.receiver.profile.lastName}`.trim()
-        : 'A student';
+      const acceptorName = this.formatUserName(req.receiver);
 
       const notif = await tx.notification.create({
         data: {
-          userId: request.senderId,
+          userId: req.senderId,
           type: 'EXCHANGE_ACCEPTED',
           title: 'Exchange Request Accepted',
-          content: `${receiverName} accepted your skill exchange request (${request.offeredSkill.name} ↔ ${request.requestedSkill.name}).`,
-          referenceId: request.id,
+          content: `${acceptorName} accepted your skill exchange request (${req.offeredSkill.name} ↔ ${req.requestedSkill.name}).`,
+          referenceId: req.id,
           referenceType: 'EXCHANGE_REQUEST',
         },
       });
 
-      this.notificationsService.emitExisting(request.senderId, notif);
-      return updated;
+      this.notificationsService.emitExisting(req.senderId, notif);
+      return { updated: updatedReq, request: req, receiverName: acceptorName };
     });
+
+    await this.emailService.sendExchangeAccepted({
+      userId: request.senderId,
+      toEmail: request.sender.email,
+      toName: this.formatUserName(request.sender),
+      acceptorName: receiverName,
+      offeredSkill: request.offeredSkill.name,
+      requestedSkill: request.requestedSkill.name,
+      requestId: request.id,
+    });
+
+    return updated;
   }
 
   async reject(userId: string, id: string) {
-    return this.prisma.executeInTransaction(async (tx) => {
-      const request = await tx.exchangeRequest.findUnique({
+    const { updated, request, receiverName } = await this.prisma.executeInTransaction(async (tx) => {
+      const req = await tx.exchangeRequest.findUnique({
         where: { id },
         include: {
+          sender: { include: { profile: true } },
           receiver: { include: { profile: true } },
           offeredSkill: true,
           requestedSkill: true,
         },
       });
 
-      if (!request) {
+      if (!req) {
         throw new NotFoundException('Exchange request not found');
       }
 
-      if (request.receiverId !== userId) {
+      if (req.receiverId !== userId) {
         throw new ForbiddenException('Only the recipient can reject an exchange request');
       }
 
-      if (request.status !== ExchangeRequestStatus.PENDING) {
+      if (req.status !== ExchangeRequestStatus.PENDING) {
         throw new BadRequestException(
-          `Cannot reject a request with status "${request.status}"`,
+          `Cannot reject a request with status "${req.status}"`,
         );
       }
 
-      const updated = await tx.exchangeRequest.update({
+      const updatedReq = await tx.exchangeRequest.update({
         where: { id },
         data: {
           status: ExchangeRequestStatus.REJECTED,
@@ -325,24 +359,33 @@ export class ExchangeRequestsService {
         include: REQUEST_INCLUDE,
       });
 
-      const receiverName = request.receiver.profile
-        ? `${request.receiver.profile.firstName} ${request.receiver.profile.lastName}`.trim()
-        : 'A student';
+      const rejectorName = this.formatUserName(req.receiver);
 
       const notif = await tx.notification.create({
         data: {
-          userId: request.senderId,
+          userId: req.senderId,
           type: 'EXCHANGE_DECLINED',
           title: 'Exchange Request Rejected',
-          content: `${receiverName} declined your skill exchange request (${request.offeredSkill.name} ↔ ${request.requestedSkill.name}).`,
-          referenceId: request.id,
+          content: `${rejectorName} declined your skill exchange request (${req.offeredSkill.name} ↔ ${req.requestedSkill.name}).`,
+          referenceId: req.id,
           referenceType: 'EXCHANGE_REQUEST',
         },
       });
 
-      this.notificationsService.emitExisting(request.senderId, notif);
-      return updated;
+      this.notificationsService.emitExisting(req.senderId, notif);
+      return { updated: updatedReq, request: req, receiverName: rejectorName };
     });
+
+    await this.emailService.sendExchangeRejected({
+      userId: request.senderId,
+      toEmail: request.sender.email,
+      toName: this.formatUserName(request.sender),
+      rejectorName: receiverName,
+      offeredSkill: request.offeredSkill.name,
+      requestedSkill: request.requestedSkill.name,
+    });
+
+    return updated;
   }
 
   async cancel(userId: string, id: string) {

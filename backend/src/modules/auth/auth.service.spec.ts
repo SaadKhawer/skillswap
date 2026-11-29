@@ -9,6 +9,7 @@ describe('AuthService', () => {
   let prisma: any;
   let jwtService: jest.Mocked<JwtService>;
   let configService: jest.Mocked<ConfigService>;
+  let emailService: any;
 
   beforeEach(() => {
     prisma = {
@@ -30,8 +31,11 @@ describe('AuthService', () => {
         return '15m';
       }),
     } as any;
+    emailService = {
+      sendPasswordReset: jest.fn(),
+    };
 
-    service = new AuthService(prisma, jwtService, configService);
+    service = new AuthService(prisma, jwtService, configService, emailService);
   });
 
   it('throws ConflictException when registering an already existing email', async () => {

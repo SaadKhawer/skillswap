@@ -65,6 +65,7 @@ export interface User {
   email: string;
   role: UserRole;
   status: UserStatus;
+  emailNotifications?: boolean;
   createdAt: string;
   updatedAt: string;
   profile?: Profile;
@@ -230,6 +231,7 @@ export interface Session {
   duration?: number;
   location?: string;
   meetingLink?: string;
+  meetingRoom?: string;
   notes?: string;
   teacherId: string;
   learnerId: string;
@@ -500,4 +502,41 @@ export interface MessagesPageResponse extends PaginatedResponse<Message> {
 
 export interface NotificationsPageResponse extends PaginatedResponse<Notification> {
   unreadCount: number;
+}
+
+// ═══════ AI Suggestions & Email Logs ═══════
+
+export type AiSuggestionType = 'LEARN' | 'TEACH';
+
+export interface AiSuggestion {
+  id: string;
+  userId: string;
+  skillName: string;
+  category?: string | null;
+  type: AiSuggestionType;
+  reason: string;
+  source: 'GEMINI' | 'CATALOG';
+  dismissed: boolean;
+  createdAt: string;
+}
+
+export interface AiSuggestionsResponse {
+  suggestions: AiSuggestion[];
+  source: 'GEMINI' | 'CATALOG';
+  configured: boolean;
+  summary: string;
+  generatedAt?: string | null;
+}
+
+export type EmailStatus = 'SENT' | 'FAILED' | 'SKIPPED';
+
+export interface EmailLog {
+  id: string;
+  recipientEmail: string;
+  subject: string;
+  eventType: string;
+  status: EmailStatus;
+  error?: string | null;
+  sentAt?: string | null;
+  createdAt: string;
 }

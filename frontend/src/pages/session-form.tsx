@@ -317,12 +317,12 @@ export default function SessionFormPage() {
 
               {form.mode === 'ONLINE' ? (
                 <Input
-                  label="Meeting Link (optional)"
-                  placeholder="https://meet.google.com/... or https://zoom.us/..."
+                  label="Meeting Link (optional — auto-generates Jitsi Meet)"
+                  placeholder="Leave blank to auto-generate a Jitsi Meet room, or paste a custom link"
                   value={form.meetingLink}
                   onChange={(e) => update('meetingLink', e.target.value)}
                   error={fieldErrors.meetingLink}
-                  hint="Add a Google Meet, Zoom, or Discord link for your session."
+                  hint="If left blank, SkillSwap automatically creates a free private Jitsi Meet video room for this session."
                 />
               ) : (
                 <Input

@@ -8,7 +8,7 @@ import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { v4 as uuid } from 'uuid';
 import { ProfileService } from './profile.service';
-import { UpdateProfileDto } from './dto';
+import { UpdateProfileDto, UpdateEmailPreferencesDto } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -65,6 +65,25 @@ export class ProfileController {
     file: Express.Multer.File,
   ) {
     return this.profileService.updateAvatar(userId, `/uploads/avatars/${file.filename}`);
+  }
+
+  @Patch('me/email-preferences')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Toggle email notifications preference' })
+  async updateEmailPreferences(
+    @CurrentUser('id') userId: string,
+    @Body() dto: UpdateEmailPreferencesDto,
+  ) {
+    return this.profileService.updateEmailPreferences(userId, dto.emailNotifications);
+  }
+
+  @Get('me/email-logs')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get recent email notification delivery logs for current user' })
+  async getMyEmailLogs(@CurrentUser('id') userId: string) {
+    return this.profileService.getEmailLogs(userId);
   }
 
   @Get(':id')

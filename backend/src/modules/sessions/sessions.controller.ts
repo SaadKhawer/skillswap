@@ -32,6 +32,12 @@ export class SessionsController {
     return this.sessionsService.findOne(userId, id);
   }
 
+  @Post(':id/meeting-room')
+  @ApiOperation({ summary: 'Generate or retrieve a Jitsi video room for an online session' })
+  generateMeetingRoom(@CurrentUser('id') userId: string, @Param('id') id: string) {
+    return this.sessionsService.generateMeetingRoom(userId, id);
+  }
+
   @Patch(':id/reschedule')
   @ApiOperation({ summary: 'Reschedule a scheduled session' })
   reschedule(

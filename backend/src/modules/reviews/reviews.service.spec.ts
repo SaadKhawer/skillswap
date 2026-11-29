@@ -6,6 +6,7 @@ describe('ReviewsService', () => {
   let service: ReviewsService;
   let prisma: any;
   let notificationsService: any;
+  let emailService: any;
 
   beforeEach(() => {
     prisma = {
@@ -21,7 +22,10 @@ describe('ReviewsService', () => {
     notificationsService = {
       emitExisting: jest.fn(),
     };
-    service = new ReviewsService(prisma, notificationsService);
+    emailService = {
+      sendNewReview: jest.fn(),
+    };
+    service = new ReviewsService(prisma, notificationsService, emailService);
   });
 
   it('calculates real average rating from database aggregates and returns 0 when none', async () => {

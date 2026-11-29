@@ -6,6 +6,7 @@ describe('ExchangeRequestsService', () => {
   let service: ExchangeRequestsService;
   let prisma: any;
   let notificationsService: any;
+  let emailService: any;
 
   beforeEach(() => {
     prisma = {
@@ -30,8 +31,13 @@ describe('ExchangeRequestsService', () => {
     notificationsService = {
       emitExisting: jest.fn(),
     };
+    emailService = {
+      sendExchangeRequest: jest.fn(),
+      sendExchangeAccepted: jest.fn(),
+      sendExchangeRejected: jest.fn(),
+    };
 
-    service = new ExchangeRequestsService(prisma, notificationsService);
+    service = new ExchangeRequestsService(prisma, notificationsService, emailService);
   });
 
   it('prevents sending an exchange request to yourself', async () => {

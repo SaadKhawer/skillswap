@@ -5,6 +5,7 @@ import { join } from 'path';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './common/prisma/prisma.module';
+import { EmailModule } from './common/email/email.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { CategoriesModule } from './modules/categories/categories.module';
@@ -20,6 +21,7 @@ import { SessionsModule } from './modules/sessions/sessions.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { AiModule } from './modules/ai/ai.module';
 
 @Module({
   imports: [
@@ -32,6 +34,7 @@ import { AdminModule } from './modules/admin/admin.module';
       serveStaticOptions: { index: false },
     }),
     PrismaModule,
+    EmailModule,
     AuthModule,
     ProfileModule,
     CategoriesModule,
@@ -47,6 +50,7 @@ import { AdminModule } from './modules/admin/admin.module';
     ReviewsModule,
     ReportsModule,
     AdminModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

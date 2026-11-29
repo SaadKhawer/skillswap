@@ -241,6 +241,16 @@ export default function SessionsPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {session.mode === 'ONLINE' &&
+                          session.meetingLink &&
+                          (session.status === 'SCHEDULED' || session.status === 'IN_PROGRESS') && (
+                            <Link to={`/app/sessions/${session.id}?join=1`}>
+                              <Button size="sm" variant="secondary">
+                                <Video className="h-3.5 w-3.5 text-primary-600" />
+                                Join Call
+                              </Button>
+                            </Link>
+                          )}
                         {session.status === 'SCHEDULED' && (
                           <>
                             <Button

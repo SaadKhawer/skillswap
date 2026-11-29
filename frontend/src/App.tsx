@@ -39,6 +39,9 @@ import AdminReportsPage from '@/pages/admin/reports';
 import AdminActivityPage from '@/pages/admin/activity';
 import AdminAnalyticsPage from '@/pages/admin/analytics';
 import AdminSettingsPage from '@/pages/admin/settings';
+import PrivacyPage from '@/pages/privacy';
+import TermsPage from '@/pages/terms';
+import NotFoundPage from '@/pages/not-found';
 
 export default function App() {
   return (
@@ -48,6 +51,8 @@ export default function App() {
           <Routes>
           {/* Public routes */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
           <Route path="/register" element={<GuestRoute><RegisterPage /></GuestRoute>} />
           <Route path="/forgot-password" element={<GuestRoute><ForgotPasswordPage /></GuestRoute>} />
@@ -89,6 +94,9 @@ export default function App() {
           <Route path="/admin/activity" element={<AdminRoute><AdminLayout><AdminActivityPage /></AdminLayout></AdminRoute>} />
           <Route path="/admin/analytics" element={<AdminRoute><AdminLayout><AdminAnalyticsPage /></AdminLayout></AdminRoute>} />
           <Route path="/admin/settings" element={<AdminRoute><AdminLayout><AdminSettingsPage /></AdminLayout></AdminRoute>} />
+
+          {/* Fallback 404 */}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </SocketProvider>
       </AuthProvider>

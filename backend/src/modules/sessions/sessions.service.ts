@@ -5,7 +5,9 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { ExchangeRequestStatus, Prisma, SessionMode, SessionStatus } from '@prisma/client';
+import { v4 as uuid } from 'uuid';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { EmailService } from '../../common/email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateSessionDto, QuerySessionsDto, RescheduleSessionDto } from './dto';
 
@@ -49,7 +51,47 @@ export class SessionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly emailService: EmailService,
   ) {}
+
+  private buildJitsiRoomSlug(): string {
+    return `skillswap-${uuid().replace(/-/g, '').slice(0, 12)}`;
+  }
+
+  private resolveMeetingFields(
+    mode: SessionMode,
+    customLink?: string | null,
+    existingRoom?: string | null,
+  ): { meetingLink: string | null; meetingRoom: string | null } {
+    if (mode !== SessionMode.ONLINE) {
+      return { meetingLink: null, meetingRoom: null };
+    }
+
+    const trimmed = customLink?.trim();
+    if (trimmed) {
+      try {
+        const url = new URL(trimmed);
+        if (url.hostname === 'meet.jit.si' || url.hostname.endsWith('.jit.si')) {
+          const slug = url.pathname.replace(/^\/+/, '').split('/')[0] || null;
+          return { meetingLink: trimmed, meetingRoom: slug };
+        }
+      } catch {
+        // Not a Jitsi URL — preserve the custom link without room slug
+      }
+      return { meetingLink: trimmed, meetingRoom: null };
+    }
+
+    const room = existingRoom?.trim() || this.buildJitsiRoomSlug();
+    return {
+      meetingLink: `https://meet.jit.si/${room}`,
+      meetingRoom: room,
+    };
+  }
+
+  private formatUserName(user: { profile?: { firstName: string; lastName: string } | null }): string {
+    if (!user?.profile) return 'Student';
+    return `${user.profile.firstName} ${user.profile.lastName}`.trim() || 'Student';
+  }
 
   async create(userId: string, dto: CreateSessionDto) {
     const scheduledDate = new Date(dto.scheduledAt);
@@ -101,6 +143,8 @@ export class SessionsService {
         );
       }
 
+      const { meetingLink, meetingRoom } = this.resolveMeetingFields(dto.mode, dto.meetingLink);
+
       const session = await tx.session.create({
         data: {
           exchangeRequestId: exchange.id,
@@ -110,8 +154,9 @@ export class SessionsService {
           scheduledAt: scheduledDate,
           duration: dto.duration,
           mode: dto.mode,
-          location: dto.location?.trim() || (dto.mode === SessionMode.ONLINE ? 'Online' : null),
-          meetingLink: dto.mode === SessionMode.ONLINE ? dto.meetingLink?.trim() || null : null,
+          location: dto.location?.trim() || (dto.mode === SessionMode.ONLINE ? 'Online (Jitsi Meet)' : null),
+          meetingLink,
+          meetingRoom,
           notes: dto.notes?.trim() || null,
           status: SessionStatus.SCHEDULED,
         },
@@ -125,9 +170,8 @@ export class SessionsService {
 
       const partnerId = userId === teacherId ? learnerId : teacherId;
       const actor = userId === exchange.senderId ? exchange.sender : exchange.receiver;
-      const actorName = actor.profile
-        ? `${actor.profile.firstName} ${actor.profile.lastName}`.trim()
-        : 'Your exchange partner';
+      const partner = userId === exchange.senderId ? exchange.receiver : exchange.sender;
+      const actorName = this.formatUserName(actor);
 
       const notif = await tx.notification.create({
         data: {
@@ -141,6 +185,21 @@ export class SessionsService {
       });
 
       this.notificationsService.emitExisting(partnerId, notif);
+      return { session, partner, actorName };
+    }).then(async ({ session, partner, actorName }) => {
+      await this.emailService.sendSessionScheduled({
+        userId: partner.id,
+        toEmail: partner.email,
+        toName: this.formatUserName(partner),
+        schedulerName: actorName,
+        skillName: session.skill.name,
+        scheduledAt: scheduledDate,
+        duration: dto.duration ?? 60,
+        mode: dto.mode,
+        meetingLink: session.meetingLink,
+        location: session.location,
+        sessionId: session.id,
+      });
       return session;
     });
   }
@@ -207,13 +266,48 @@ export class SessionsService {
     return session;
   }
 
+  async generateMeetingRoom(userId: string, id: string) {
+    const existing = await this.prisma.session.findUnique({
+      where: { id },
+      include: SESSION_INCLUDE,
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Session not found');
+    }
+
+    if (existing.teacherId !== userId && existing.learnerId !== userId) {
+      throw new ForbiddenException('You do not have permission to update this session');
+    }
+
+    if (existing.mode !== SessionMode.ONLINE) {
+      throw new BadRequestException('Video rooms can only be created for online sessions');
+    }
+
+    if (existing.meetingLink) {
+      return existing;
+    }
+
+    const { meetingLink, meetingRoom } = this.resolveMeetingFields(SessionMode.ONLINE, null, existing.meetingRoom);
+
+    return this.prisma.session.update({
+      where: { id },
+      data: {
+        meetingLink,
+        meetingRoom,
+        location: existing.location || 'Online (Jitsi Meet)',
+      },
+      include: SESSION_INCLUDE,
+    });
+  }
+
   async reschedule(userId: string, id: string, dto: RescheduleSessionDto) {
     const scheduledDate = new Date(dto.scheduledAt);
     if (isNaN(scheduledDate.getTime()) || scheduledDate <= new Date()) {
       throw new BadRequestException('New scheduled date and time must be in the future');
     }
 
-    return this.prisma.executeInTransaction(async (tx) => {
+    const { updated, partner, actorName } = await this.prisma.executeInTransaction(async (tx) => {
       const existing = await tx.session.findUnique({
         where: { id },
         include: {
@@ -245,16 +339,25 @@ export class SessionsService {
         throw new BadRequestException('Location is required for in-person sessions');
       }
 
-      const updated = await tx.session.update({
+      let meetingFields: { meetingLink: string | null; meetingRoom: string | null } | null = null;
+      if (nextMode === SessionMode.IN_PERSON) {
+        meetingFields = { meetingLink: null, meetingRoom: null };
+      } else if (dto.meetingLink !== undefined) {
+        meetingFields = this.resolveMeetingFields(nextMode, dto.meetingLink, existing.meetingRoom);
+      } else if (!existing.meetingLink) {
+        meetingFields = this.resolveMeetingFields(nextMode, null, existing.meetingRoom);
+      }
+
+      const updatedSession = await tx.session.update({
         where: { id },
         data: {
           scheduledAt: scheduledDate,
           ...(dto.duration !== undefined ? { duration: dto.duration } : {}),
           ...(dto.mode !== undefined ? { mode: dto.mode } : {}),
-          ...(dto.location !== undefined ? { location: dto.location.trim() || null } : {}),
-          ...(dto.meetingLink !== undefined
-            ? { meetingLink: nextMode === SessionMode.ONLINE ? dto.meetingLink.trim() || null : null }
+          ...(dto.location !== undefined
+            ? { location: dto.location.trim() || (nextMode === SessionMode.ONLINE ? 'Online (Jitsi Meet)' : null) }
             : {}),
+          ...(meetingFields ? meetingFields : {}),
           ...(dto.notes !== undefined ? { notes: dto.notes.trim() || null } : {}),
         },
         include: SESSION_INCLUDE,
@@ -262,28 +365,43 @@ export class SessionsService {
 
       const partnerId = userId === existing.teacherId ? existing.learnerId : existing.teacherId;
       const actor = userId === existing.teacherId ? existing.teacher : existing.learner;
-      const actorName = actor.profile
-        ? `${actor.profile.firstName} ${actor.profile.lastName}`.trim()
-        : 'Your exchange partner';
+      const targetUser = userId === existing.teacherId ? existing.learner : existing.teacher;
+      const actorDisplay = this.formatUserName(actor);
 
       const notif = await tx.notification.create({
         data: {
           userId: partnerId,
           type: 'SESSION_REMINDER',
           title: 'Session Rescheduled',
-          content: `${actorName} rescheduled your ${existing.skill.name} session to ${scheduledDate.toLocaleString()}.`,
+          content: `${actorDisplay} rescheduled your ${existing.skill.name} session to ${scheduledDate.toLocaleString()}.`,
           referenceId: existing.id,
           referenceType: 'SESSION',
         },
       });
 
       this.notificationsService.emitExisting(partnerId, notif);
-      return updated;
+      return { updated: updatedSession, partner: targetUser, actorName: actorDisplay };
     });
+
+    await this.emailService.sendSessionRescheduled({
+      userId: partner.id,
+      toEmail: partner.email,
+      toName: this.formatUserName(partner),
+      schedulerName: actorName,
+      skillName: updated.skill.name,
+      scheduledAt: scheduledDate,
+      duration: updated.duration ?? 60,
+      mode: updated.mode,
+      meetingLink: updated.meetingLink,
+      location: updated.location,
+      sessionId: updated.id,
+    });
+
+    return updated;
   }
 
   async complete(userId: string, id: string) {
-    return this.prisma.executeInTransaction(async (tx) => {
+    const { updated, partner, actorName, skillName } = await this.prisma.executeInTransaction(async (tx) => {
       const existing = await tx.session.findUnique({
         where: { id },
         include: {
@@ -310,7 +428,7 @@ export class SessionsService {
         );
       }
 
-      const updated = await tx.session.update({
+      const updatedSession = await tx.session.update({
         where: { id },
         data: {
           status: SessionStatus.COMPLETED,
@@ -326,77 +444,109 @@ export class SessionsService {
 
       const partnerId = userId === existing.teacherId ? existing.learnerId : existing.teacherId;
       const actor = userId === existing.teacherId ? existing.teacher : existing.learner;
-      const actorName = actor.profile
-        ? `${actor.profile.firstName} ${actor.profile.lastName}`.trim()
-        : 'Your exchange partner';
+      const targetUser = userId === existing.teacherId ? existing.learner : existing.teacher;
+      const actorDisplay = this.formatUserName(actor);
 
       const notif = await tx.notification.create({
         data: {
           userId: partnerId,
           type: 'SESSION_COMPLETED',
           title: 'Session Completed',
-          content: `${actorName} marked your ${existing.skill.name} session as completed. You can now leave a review!`,
+          content: `${actorDisplay} marked your ${existing.skill.name} session as completed. You can now leave a review!`,
           referenceId: existing.id,
           referenceType: 'SESSION',
         },
       });
 
       this.notificationsService.emitExisting(partnerId, notif);
-      return updated;
+      return {
+        updated: updatedSession,
+        partner: targetUser,
+        actorName: actorDisplay,
+        skillName: existing.skill.name,
+      };
     });
+
+    await this.emailService.sendSessionCompleted({
+      userId: partner.id,
+      toEmail: partner.email,
+      toName: this.formatUserName(partner),
+      actorName,
+      skillName,
+      sessionId: updated.id,
+    });
+
+    return updated;
   }
 
   async cancel(userId: string, id: string) {
-    return this.prisma.executeInTransaction(async (tx) => {
-      const existing = await tx.session.findUnique({
-        where: { id },
-        include: {
-          skill: true,
-          teacher: { include: { profile: true } },
-          learner: { include: { profile: true } },
-        },
+    const { updated, partner, actorName, skillName, scheduledAt } =
+      await this.prisma.executeInTransaction(async (tx) => {
+        const existing = await tx.session.findUnique({
+          where: { id },
+          include: {
+            skill: true,
+            teacher: { include: { profile: true } },
+            learner: { include: { profile: true } },
+          },
+        });
+
+        if (!existing) {
+          throw new NotFoundException('Session not found');
+        }
+
+        if (existing.teacherId !== userId && existing.learnerId !== userId) {
+          throw new ForbiddenException('You do not have permission to cancel this session');
+        }
+
+        if (existing.status !== SessionStatus.SCHEDULED) {
+          throw new BadRequestException(
+            `Cannot cancel a session with status "${existing.status}"`,
+          );
+        }
+
+        const updatedSession = await tx.session.update({
+          where: { id },
+          data: { status: SessionStatus.CANCELLED },
+          include: SESSION_INCLUDE,
+        });
+
+        const partnerId = userId === existing.teacherId ? existing.learnerId : existing.teacherId;
+        const actor = userId === existing.teacherId ? existing.teacher : existing.learner;
+        const targetUser = userId === existing.teacherId ? existing.learner : existing.teacher;
+        const actorDisplay = this.formatUserName(actor);
+
+        const notif = await tx.notification.create({
+          data: {
+            userId: partnerId,
+            type: 'SESSION_CANCELLED',
+            title: 'Session Cancelled',
+            content: `${actorDisplay} cancelled the ${existing.skill.name} session scheduled for ${existing.scheduledAt.toLocaleString()}.`,
+            referenceId: existing.id,
+            referenceType: 'SESSION',
+          },
+        });
+
+        this.notificationsService.emitExisting(partnerId, notif);
+        return {
+          updated: updatedSession,
+          partner: targetUser,
+          actorName: actorDisplay,
+          skillName: existing.skill.name,
+          scheduledAt: existing.scheduledAt,
+        };
       });
 
-      if (!existing) {
-        throw new NotFoundException('Session not found');
-      }
-
-      if (existing.teacherId !== userId && existing.learnerId !== userId) {
-        throw new ForbiddenException('You do not have permission to cancel this session');
-      }
-
-      if (existing.status !== SessionStatus.SCHEDULED) {
-        throw new BadRequestException(
-          `Cannot cancel a session with status "${existing.status}"`,
-        );
-      }
-
-      const updated = await tx.session.update({
-        where: { id },
-        data: { status: SessionStatus.CANCELLED },
-        include: SESSION_INCLUDE,
-      });
-
-      const partnerId = userId === existing.teacherId ? existing.learnerId : existing.teacherId;
-      const actor = userId === existing.teacherId ? existing.teacher : existing.learner;
-      const actorName = actor.profile
-        ? `${actor.profile.firstName} ${actor.profile.lastName}`.trim()
-        : 'Your exchange partner';
-
-      const notif = await tx.notification.create({
-        data: {
-          userId: partnerId,
-          type: 'SESSION_CANCELLED',
-          title: 'Session Cancelled',
-          content: `${actorName} cancelled the ${existing.skill.name} session scheduled for ${existing.scheduledAt.toLocaleString()}.`,
-          referenceId: existing.id,
-          referenceType: 'SESSION',
-        },
-      });
-
-      this.notificationsService.emitExisting(partnerId, notif);
-      return updated;
+    await this.emailService.sendSessionCancelled({
+      userId: partner.id,
+      toEmail: partner.email,
+      toName: this.formatUserName(partner),
+      cancellerName: actorName,
+      skillName,
+      scheduledAt,
     });
+
+    return updated;
   }
 }
 

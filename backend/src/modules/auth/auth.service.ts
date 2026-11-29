@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { EmailService } from '../../common/email/email.service';
 import { RegisterDto, LoginDto, ChangePasswordDto } from './dto';
 
 interface TokenPayload {
@@ -26,6 +27,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly emailService: EmailService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -192,7 +194,11 @@ export class AuthService {
       },
     });
 
-    // In production, send email with reset link containing resetToken
+    await this.emailService.sendPasswordReset({
+      userId: user.id,
+      toEmail: user.email,
+      resetToken,
+    });
     this.logger.log(`Password reset requested for account ID ${user.id}`);
 
     return { message: 'If an account with that email exists, a password reset link has been sent' };

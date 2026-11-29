@@ -51,32 +51,24 @@ export default {
           900: '#0f172a',
           950: '#020617',
         },
+        // Approved dark surfaces
+        obsidian: {
+          950: '#000000',
+          900: '#181818',
+          850: '#1F1F1F',
+          800: '#272727',
+          700: '#313131',
+          warm: '#131209',
+        },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        poppins: ['Poppins', 'Inter', 'system-ui', 'sans-serif'],
-      },
-      fontSize: {
-        'xs': ['0.75rem', { lineHeight: '1rem' }],
-        'sm': ['0.875rem', { lineHeight: '1.25rem' }],
-        'base': ['0.9375rem', { lineHeight: '1.5rem' }],
-        'lg': ['1.0625rem', { lineHeight: '1.75rem' }],
-        'xl': ['1.25rem', { lineHeight: '1.75rem' }],
-        '2xl': ['1.5rem', { lineHeight: '2rem' }],
-        '3xl': ['1.875rem', { lineHeight: '2.25rem' }],
-        '4xl': ['2.25rem', { lineHeight: '2.5rem' }],
+        sans: ['Manrope', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         'soft': '0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.04)',
         'card': '0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.04)',
         'elevated': '0 4px 6px -1px rgb(0 0 0 / 0.06), 0 2px 4px -2px rgb(0 0 0 / 0.04)',
         'modal': '0 20px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.04)',
-      },
-      borderRadius: {
-        'DEFAULT': '0.5rem',
-        'lg': '0.625rem',
-        'xl': '0.75rem',
-        '2xl': '1rem',
       },
     },
   },
@@ -85,4 +77,3 @@ export default {
     typography,
   ],
 };
-

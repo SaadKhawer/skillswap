@@ -1,13 +1,14 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarDays, Clock, Video, MapPin, ExternalLink,
+  ArrowLeft, CalendarDays, Clock, Video, MapPin,
   CheckCircle2, CalendarClock, X, Star, AlertCircle, Flag,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle,
   EmptyState, LoadingState,
 } from '@/components/ui';
+import { JitsiRoomSection } from '@/components/sessions/jitsi-room';
 import { StarRating } from '@/components/reviews/star-rating';
 import { ReviewFormDialog } from '@/components/reviews/review-form-dialog';
 import { ReportReviewDialog } from '@/components/reviews/report-review-dialog';
@@ -18,10 +19,13 @@ import type { Session } from '@/types';
 
 export default function SessionDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const autoJoin = searchParams.get('join') === '1';
   const { user } = useAuth();
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isActing, setIsActing] = useState(false);
+  const [isGeneratingRoom, setIsGeneratingRoom] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -56,6 +60,22 @@ export default function SessionDetailPage() {
       setError(err.message || `Failed to ${action} session`);
     } finally {
       setIsActing(false);
+    }
+  };
+
+  const handleGenerateRoom = async () => {
+    if (!id) return;
+    setIsGeneratingRoom(true);
+    setError('');
+    setFeedback('');
+    try {
+      const updated = await api.post<Session>(`/sessions/${id}/meeting-room`);
+      setSession(updated);
+      setFeedback('Jitsi Meet video room created! Both participants can now join.');
+    } catch (err: any) {
+      setError(err.message || 'Failed to generate Jitsi video room');
+    } finally {
+      setIsGeneratingRoom(false);
     }
   };
 
@@ -209,23 +229,22 @@ export default function SessionDetailPage() {
             </div>
           </div>
 
-          {session.mode === 'ONLINE' && session.meetingLink && (
-            <div className="flex items-center justify-between rounded-xl border border-primary-100 bg-primary-50/40 p-3 dark:border-primary-900 dark:bg-primary-950/30">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-primary-700 dark:text-primary-300">
-                  Meeting Link
-                </p>
-                <p className="truncate text-xs text-surface-600 dark:text-surface-300">
-                  {session.meetingLink}
-                </p>
-              </div>
-              <a href={session.meetingLink} target="_blank" rel="noopener noreferrer">
-                <Button size="sm" variant="outline">
-                  Join
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-              </a>
-            </div>
+          {session.mode === 'ONLINE' && (
+            <JitsiRoomSection
+              meetingLink={session.meetingLink}
+              meetingRoom={session.meetingRoom}
+              skillName={session.skill?.name}
+              displayName={
+                user?.profile
+                  ? `${user.profile.firstName} ${user.profile.lastName}`.trim()
+                  : user?.email
+              }
+              autoOpen={autoJoin}
+              canJoin={session.status === 'SCHEDULED' || session.status === 'IN_PROGRESS'}
+              canGenerate={session.status === 'SCHEDULED' || session.status === 'IN_PROGRESS'}
+              isGenerating={isGeneratingRoom}
+              onGenerateRoom={handleGenerateRoom}
+            />
           )}
 
           {session.notes && (

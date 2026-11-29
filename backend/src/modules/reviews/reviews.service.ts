@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { SessionStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { EmailService } from '../../common/email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateReviewDto, ReportReviewDto } from './dto';
 
@@ -44,6 +45,7 @@ export class ReviewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly emailService: EmailService,
   ) {}
 
   async getRatingStats(targetId: string) {
@@ -60,7 +62,7 @@ export class ReviewsService {
   }
 
   async create(authorId: string, dto: CreateReviewDto) {
-    return this.prisma.executeInTransaction(async (tx) => {
+    const { review, target, authorName, skillName } = await this.prisma.executeInTransaction(async (tx) => {
       const session = await tx.session.findUnique({
         where: { id: dto.sessionId },
         include: {
@@ -116,7 +118,7 @@ export class ReviewsService {
         }
       }
 
-      const review = await tx.review.create({
+      const createdReview = await tx.review.create({
         data: {
           authorId,
           targetId,
@@ -128,7 +130,8 @@ export class ReviewsService {
       });
 
       const author = authorId === session.teacherId ? session.teacher : session.learner;
-      const authorName = author.profile
+      const targetUser = authorId === session.teacherId ? session.learner : session.teacher;
+      const authorDisplay = author.profile
         ? `${author.profile.firstName} ${author.profile.lastName}`.trim()
         : 'A student';
 
@@ -137,15 +140,36 @@ export class ReviewsService {
           userId: targetId,
           type: 'NEW_REVIEW',
           title: 'New Review Received',
-          content: `${authorName} left you a ${dto.rating}-star review for ${session.skill.name}.`,
-          referenceId: review.id,
+          content: `${authorDisplay} left you a ${dto.rating}-star review for ${session.skill.name}.`,
+          referenceId: createdReview.id,
           referenceType: 'REVIEW',
         },
       });
 
       this.notificationsService.emitExisting(targetId, notif);
-      return review;
+      return {
+        review: createdReview,
+        target: targetUser,
+        authorName: authorDisplay,
+        skillName: session.skill.name,
+      };
     });
+
+    const targetName = target.profile
+      ? `${target.profile.firstName} ${target.profile.lastName}`.trim()
+      : 'Student';
+
+    await this.emailService.sendNewReview({
+      userId: target.id,
+      toEmail: target.email,
+      toName: targetName,
+      authorName,
+      skillName,
+      rating: dto.rating,
+      comment: dto.comment?.trim() || null,
+    });
+
+    return review;
   }
 
   async getMyReviews(userId: string) {

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sun, Moon, Lock, UserCheck, LogOut, Eye, EyeOff,
-  CheckCircle2, AlertCircle, Bell, ArrowLeftRight, Edit3,
+  CheckCircle2, AlertCircle, Bell, ArrowLeftRight, Edit3, Mail,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input,
@@ -10,6 +10,7 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import type { EmailLog } from '@/types';
 
 export default function SettingsPage() {
   const { user, logout } = useAuth();
@@ -22,6 +23,48 @@ export default function SettingsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
+  const [emailLogs, setEmailLogs] = useState<EmailLog[]>([]);
+  const [isLoadingEmail, setIsLoadingEmail] = useState(true);
+  const [isSavingEmailPref, setIsSavingEmailPref] = useState(false);
+  const [emailNotice, setEmailNotice] = useState('');
+
+  useEffect(() => {
+    api
+      .get<{ smtpConfigured: boolean; emailNotifications: boolean; logs: EmailLog[] }>(
+        '/profile/me/email-logs',
+      )
+      .then((res) => {
+        setEmailNotifications(res.emailNotifications);
+        setSmtpConfigured(res.smtpConfigured);
+        setEmailLogs(res.logs);
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingEmail(false));
+  }, []);
+
+  const handleToggleEmailNotifications = async () => {
+    const nextValue = !emailNotifications;
+    setIsSavingEmailPref(true);
+    setEmailNotice('');
+    try {
+      const res = await api.patch<{ emailNotifications: boolean }>('/profile/me/email-preferences', {
+        emailNotifications: nextValue,
+      });
+      setEmailNotifications(res.emailNotifications);
+      setEmailNotice(
+        res.emailNotifications
+          ? 'Email notifications enabled.'
+          : 'Email notifications paused. You will still receive in-app notifications.',
+      );
+    } catch {
+      setEmailNotice('Could not update email preferences.');
+    } finally {
+      setIsSavingEmailPref(false);
+    }
+  };
 
   const fullName = user?.profile
     ? `${user.profile.firstName} ${user.profile.lastName}`
@@ -295,6 +338,88 @@ export default function SettingsPage() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Email Notifications (Nodemailer) */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Mail className="h-4 w-4 text-primary-600" />
+            <CardTitle className="text-base">Email Notifications</CardTitle>
+          </div>
+          <Badge variant={smtpConfigured ? 'success' : 'secondary'}>
+            {smtpConfigured ? 'SMTP Active' : 'SMTP Not Configured'}
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-surface-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-surface-800">
+            <div>
+              <p className="text-sm font-medium text-surface-900 dark:text-surface-100">
+                Receive Email Alerts
+              </p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">
+                Get email alerts for new skill exchange requests, session schedules, Jitsi video links, and reviews.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={emailNotifications ? 'default' : 'outline'}
+              onClick={handleToggleEmailNotifications}
+              disabled={isLoadingEmail || isSavingEmailPref}
+            >
+              {isSavingEmailPref
+                ? 'Saving...'
+                : emailNotifications
+                  ? 'Enabled'
+                  : 'Paused — Enable'}
+            </Button>
+          </div>
+
+          {emailNotice && (
+            <p className="text-xs font-medium text-primary-600 dark:text-primary-400">
+              {emailNotice}
+            </p>
+          )}
+
+          {!isLoadingEmail && emailLogs.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-surface-400">
+                Recent Email Delivery History
+              </p>
+              <div className="divide-y divide-surface-100 rounded-xl border border-surface-100 dark:divide-surface-800 dark:border-surface-800">
+                {emailLogs.slice(0, 5).map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex flex-col gap-1 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-surface-800 dark:text-surface-200">
+                        {log.subject}
+                      </p>
+                      <p className="text-[11px] text-surface-400">
+                        {log.eventType} · {new Date(log.createdAt).toLocaleString()}
+                        {log.error ? ` · ${log.error}` : ''}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        log.status === 'SENT'
+                          ? 'success'
+                          : log.status === 'FAILED'
+                            ? 'destructive'
+                            : 'secondary'
+                      }
+                      className="w-fit shrink-0 text-[10px]"
+                    >
+                      {log.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

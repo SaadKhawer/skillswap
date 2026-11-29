@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
   Button, Card, CardContent, CardHeader, CardTitle,
@@ -12,6 +12,9 @@ import type { LearningGoal, Skill, SkillCategory, SkillLevel } from '@/types';
 export default function GoalFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEditing = !!id;
+  const [searchParams] = useSearchParams();
+  const initialSkillName = searchParams.get('skillName') || '';
+  const initialCategoryName = searchParams.get('category') || '';
   const navigate = useNavigate();
 
   const [categories, setCategories] = useState<SkillCategory[]>([]);
@@ -24,7 +27,7 @@ export default function GoalFormPage() {
 
   const [form, setForm] = useState({
     categoryId: '',
-    skillName: '',
+    skillName: initialSkillName,
     desiredLevel: 'BEGINNER' as SkillLevel,
     preferences: '',
     note: '',
@@ -49,7 +52,14 @@ export default function GoalFormPage() {
             note: existing.note || '',
           });
         } else if (cats.length > 0) {
-          setForm((prev) => ({ ...prev, categoryId: cats[0].id }));
+          const matchedCat = initialCategoryName
+            ? cats.find(
+                (c) =>
+                  c.name.toLowerCase().includes(initialCategoryName.toLowerCase()) ||
+                  initialCategoryName.toLowerCase().includes(c.name.toLowerCase()),
+              )
+            : undefined;
+          setForm((prev) => ({ ...prev, categoryId: (matchedCat || cats[0]).id }));
         }
       } catch (err: any) {
         if (mounted) setError(err.message || 'Failed to load learning goal form data');
@@ -59,7 +69,7 @@ export default function GoalFormPage() {
     };
     init();
     return () => { mounted = false; };
-  }, [id, isEditing]);
+  }, [id, isEditing, initialCategoryName]);
 
   useEffect(() => {
     if (!form.categoryId) {
