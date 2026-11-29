@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SkillSwap – Student Skill Exchange Platform
 
 SkillSwap is a full-stack university skill exchange platform where students teach skills they know and learn new skills from peers in return — completely without monetary transactions.
@@ -213,3 +214,7 @@ cd frontend && npm run lint && npm run build
   Change `PORT` in `backend/.env` or stop the conflicting process before starting `npm run dev`.
 - **WebSocket connection fails in development**
   Ensure the backend is running on port `3000` (or update `vite.config.ts` / `VITE_WS_URL`) and that you are logged in with a valid JWT token.
+=======
+# skillswap
+A full-stack peer-to-peer skill exchange platform for university students — teach what you know, learn what you don't. Built with React, NestJS, PostgreSQL, Socket.IO, and Prisma.
+>>>>>>> a35260337450c240379bf3c7402c3aac9ef4162f
