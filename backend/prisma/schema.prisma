@@ -1,0 +1,527 @@
+// ─────────────────────────────────────────────────────────────
+// SkillSwap – Student Skill Exchange Platform
+// Prisma Schema – PostgreSQL
+// ─────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════════════════════
+
+enum UserRole {
+  STUDENT
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ExchangeRequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  DECLINED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum SessionMode {
+  ONLINE
+  IN_PERSON
+}
+
+enum NotificationType {
+  EXCHANGE_REQUEST
+  EXCHANGE_ACCEPTED
+  EXCHANGE_DECLINED
+  SESSION_SCHEDULED
+  SESSION_REMINDER
+  SESSION_COMPLETED
+  SESSION_CANCELLED
+  NEW_REVIEW
+  NEW_MESSAGE
+  REPORT_UPDATE
+  SYSTEM
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportReason {
+  INAPPROPRIATE_BEHAVIOR
+  INAPPROPRIATE_REVIEW
+  SPAM
+  FAKE_PROFILE
+  NO_SHOW
+  HARASSMENT
+  OTHER
+}
+
+enum ReportContextType {
+  PROFILE
+  CHAT
+  REVIEW
+  OTHER
+}
+
+// ═══════════════════════════════════════════════════════════════
+// USER & PROFILE
+// ═══════════════════════════════════════════════════════════════
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  password     String
+  role         UserRole   @default(STUDENT)
+  status       UserStatus @default(ACTIVE)
+  lastActiveAt DateTime?  @map("last_active_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Auth tokens
+  refreshToken       String?   @map("refresh_token")
+  passwordResetToken String?   @map("password_reset_token")
+  passwordResetExp   DateTime? @map("password_reset_exp")
+
+  // 1-to-1
+  profile Profile?
+
+  // Skills & goals
+  userSkills    UserSkill[]
+  learningGoals LearningGoal[]
+
+  // Exchange requests
+  sentRequests     ExchangeRequest[] @relation("RequestSender")
+  receivedRequests ExchangeRequest[] @relation("RequestReceiver")
+
+  // Sessions
+  sessionsAsTeacher Session[] @relation("SessionTeacher")
+  sessionsAsLearner Session[] @relation("SessionLearner")
+
+  // Reviews
+  reviewsAuthored Review[] @relation("ReviewAuthor")
+  reviewsReceived Review[] @relation("ReviewTarget")
+
+  // Messaging
+  conversationParticipants ConversationParticipant[]
+  messages                 Message[]
+
+  // Notifications
+  notifications Notification[]
+
+  // Reports
+  reportsFiled    Report[] @relation("ReportFiler")
+  reportsReceived Report[] @relation("ReportTarget")
+  reportsResolved Report[] @relation("ReportResolver")
+
+  // Admin Audit Logs
+  adminActions     AdminAuditLog[] @relation("AdminActor")
+  adminTargetLogs  AdminAuditLog[] @relation("AdminTarget")
+
+  @@index([email])
+  @@index([status])
+  @@index([lastActiveAt])
+  @@map("users")
+}
+
+model Profile {
+  id         String  @id @default(uuid())
+  firstName  String  @map("first_name")
+  lastName   String  @map("last_name")
+  avatar     String?
+  bio        String?
+  university String?
+  department String?
+  semester   Int?
+  location   String?
+  website    String?
+  linkedin   String?
+  github     String?
+  timezone   String  @default("UTC")
+
+  userId String @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([university])
+  @@map("profiles")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SKILLS
+// ═══════════════════════════════════════════════════════════════
+
+model SkillCategory {
+  id          String  @id @default(uuid())
+  name        String  @unique
+  slug        String  @unique
+  description String?
+  icon        String?
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  skills Skill[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([slug])
+  @@map("skill_categories")
+}
+
+model Skill {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String?
+
+  categoryId String        @map("category_id")
+  category   SkillCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  userSkills    UserSkill[]
+  learningGoals LearningGoal[]
+
+  // Exchange requests reference skills
+  exchangeRequestsOffered   ExchangeRequest[] @relation("OfferedSkill")
+  exchangeRequestsRequested ExchangeRequest[] @relation("RequestedSkill")
+
+  // Sessions reference skills
+  sessions Session[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([name, categoryId])
+  @@index([categoryId])
+  @@index([slug])
+  @@map("skills")
+}
+
+/// A skill a user can teach
+model UserSkill {
+  id           String     @id @default(uuid())
+  level        SkillLevel @default(BEGINNER)
+  description  String?
+  yearsOfExp   Int?       @map("years_of_exp")
+  availability String?
+
+  userId  String @map("user_id")
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId String @map("skill_id")
+  skill   Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, skillId])
+  @@index([userId])
+  @@index([skillId])
+  @@map("user_skills")
+}
+
+/// A skill a user wants to learn
+model LearningGoal {
+  id           String     @id @default(uuid())
+  desiredLevel SkillLevel @default(BEGINNER) @map("desired_level")
+  note         String?
+  preferences  String?
+
+  userId  String @map("user_id")
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId String @map("skill_id")
+  skill   Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, skillId])
+  @@index([userId])
+  @@index([skillId])
+  @@map("learning_goals")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXCHANGE REQUESTS
+// ═══════════════════════════════════════════════════════════════
+
+model ExchangeRequest {
+  id      String                @id @default(uuid())
+  status  ExchangeRequestStatus @default(PENDING)
+  message String?
+
+  // Who is asking
+  senderId String @map("sender_id")
+  sender   User   @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  // Who is being asked
+  receiverId String @map("receiver_id")
+  receiver   User   @relation("RequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  // The skill the sender offers to teach
+  offeredSkillId String @map("offered_skill_id")
+  offeredSkill   Skill  @relation("OfferedSkill", fields: [offeredSkillId], references: [id], onDelete: Restrict)
+
+  // The skill the sender wants to learn in return
+  requestedSkillId String @map("requested_skill_id")
+  requestedSkill   Skill  @relation("RequestedSkill", fields: [requestedSkillId], references: [id], onDelete: Restrict)
+
+  // Once accepted, sessions are created
+  sessions Session[]
+
+  respondedAt DateTime? @map("responded_at")
+  completedAt DateTime? @map("completed_at")
+  expiresAt   DateTime? @map("expires_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("exchange_requests")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MESSAGING
+// ═══════════════════════════════════════════════════════════════
+
+model Conversation {
+  id String @id @default(uuid())
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id String @id @default(uuid())
+
+  userId         String       @map("user_id")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  lastReadAt DateTime? @map("last_read_at")
+  joinedAt   DateTime  @default(now()) @map("joined_at")
+
+  @@unique([userId, conversationId])
+  @@index([userId])
+  @@index([conversationId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id      String @id @default(uuid())
+  content String
+
+  senderId       String       @map("sender_id")
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  conversationId String       @map("conversation_id")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  editedAt  DateTime? @map("edited_at")
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("messages")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SESSIONS
+// ═══════════════════════════════════════════════════════════════
+
+model Session {
+  id     String        @id @default(uuid())
+  status SessionStatus @default(SCHEDULED)
+  mode   SessionMode   @default(ONLINE)
+
+  scheduledAt DateTime  @map("scheduled_at")
+  startedAt   DateTime? @map("started_at")
+  endedAt     DateTime? @map("ended_at")
+  duration    Int? /// planned duration in minutes
+  location    String? /// room name or address for in-person
+  meetingLink String? @map("meeting_link") /// URL for online sessions
+  notes       String?
+
+  teacherId String @map("teacher_id")
+  teacher   User   @relation("SessionTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  learnerId String @map("learner_id")
+  learner   User   @relation("SessionLearner", fields: [learnerId], references: [id], onDelete: Cascade)
+
+  skillId String @map("skill_id")
+  skill   Skill  @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  exchangeRequestId String?          @map("exchange_request_id")
+  exchangeRequest   ExchangeRequest? @relation(fields: [exchangeRequestId], references: [id], onDelete: SetNull)
+
+  reviews Review[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([teacherId])
+  @@index([learnerId])
+  @@index([skillId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("sessions")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// REVIEWS
+// ═══════════════════════════════════════════════════════════════
+
+model Review {
+  id      String  @id @default(uuid())
+  rating  Int /// 1–5
+  comment String?
+
+  authorId String @map("author_id")
+  author   User   @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  targetId String @map("target_id")
+  target   User   @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  sessionId String  @map("session_id")
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  reports Report[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // One review per author per session
+  @@unique([authorId, sessionId])
+  @@index([targetId])
+  @@index([sessionId])
+  @@map("reviews")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════
+
+model Notification {
+  id      String           @id @default(uuid())
+  type    NotificationType
+  title   String
+  content String
+  read    Boolean          @default(false)
+
+  /// Optional reference to the entity that triggered the notification
+  referenceId   String? @map("reference_id")
+  referenceType String? @map("reference_type")
+
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// REPORTS
+// ═══════════════════════════════════════════════════════════════
+
+model Report {
+  id          String            @id @default(uuid())
+  reason      ReportReason
+  contextType ReportContextType @default(PROFILE) @map("context_type")
+  description String
+  status      ReportStatus      @default(OPEN)
+
+  /// Optional admin/moderator resolution note
+  resolution String?
+
+  filerId String @map("filer_id")
+  filer   User   @relation("ReportFiler", fields: [filerId], references: [id], onDelete: Cascade)
+
+  targetId String @map("target_id")
+  target   User   @relation("ReportTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  reviewId String? @map("review_id")
+  review   Review? @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+
+  conversationId String? @map("conversation_id")
+  messageId      String? @map("message_id")
+
+  resolvedById String? @map("resolved_by_id")
+  resolvedBy   User?   @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  resolvedAt DateTime? @map("resolved_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@index([filerId])
+  @@index([targetId])
+  @@index([reviewId])
+  @@index([status])
+  @@index([contextType])
+  @@map("reports")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ADMIN AUDIT LOGS
+// ═══════════════════════════════════════════════════════════════
+
+model AdminAuditLog {
+  id         String  @id @default(uuid())
+  action     String
+  entityType String  @map("entity_type")
+  entityId   String? @map("entity_id")
+  details    String?
+
+  adminId String @map("admin_id")
+  admin   User   @relation("AdminActor", fields: [adminId], references: [id], onDelete: Cascade)
+
+  targetUserId String? @map("target_user_id")
+  targetUser   User?   @relation("AdminTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([adminId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
