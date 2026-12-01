@@ -9,4 +9,5 @@ build/
 Thumbs.db
 coverage/
 .turbo/
+uploads/
 

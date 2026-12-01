@@ -1,10 +1,11 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
-  Avatar, Button, Card, CardContent, CardHeader, CardTitle,
+  Button, Card, CardContent, CardHeader, CardTitle,
   Input, LoadingState, Textarea,
 } from '@/components/ui';
+import { AvatarUpload } from '@/components/profile/avatar-upload';
 import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
 import type { User } from '@/types';
@@ -12,15 +13,13 @@ import type { User } from '@/types';
 export default function EditProfilePage() {
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [avatarUrl, setAvatarUrl] = useState<string | undefined>();
+  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>();
 
   const [form, setForm] = useState({
     firstName: '',
@@ -99,31 +98,6 @@ export default function EditProfilePage() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image must be smaller than 5MB');
-      return;
-    }
-
-    setError('');
-    setIsUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('avatar', file);
-      const updated = await api.upload<User>('/profile/me/avatar', formData, 'PATCH');
-      setAvatarUrl(updated.profile?.avatar);
-      await refreshUser();
-      setSuccess('Profile picture updated');
-    } catch (err: any) {
-      setError(err.message || 'Failed to upload profile picture');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -194,33 +168,18 @@ export default function EditProfilePage() {
         <CardHeader>
           <CardTitle>Profile Picture</CardTitle>
         </CardHeader>
-        <CardContent className="flex items-center gap-5">
-          <Avatar
+        <CardContent>
+          <AvatarUpload
             src={avatarUrl}
             alt={`${form.firstName} ${form.lastName}`}
             size="xl"
-            className="h-16 w-16 text-lg"
+            avatarClassName="h-16 w-16 text-lg"
+            onUpdated={(updated) => setAvatarUrl(updated.profile?.avatar ?? null)}
+            onStatus={({ error: nextError, success: nextSuccess }) => {
+              setError(nextError || '');
+              setSuccess(nextSuccess || '');
+            }}
           />
-          <div className="space-y-1.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={handleAvatarChange}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {isUploading ? 'Uploading...' : 'Upload new photo'}
-            </Button>
-            <p className="text-xs text-surface-400">JPG, PNG, WEBP or GIF. Max 5MB.</p>
-          </div>
         </CardContent>
       </Card>
 

@@ -7,6 +7,7 @@ import {
 import {
   Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input,
 } from '@/components/ui';
+import { AvatarUpload } from '@/components/profile/avatar-upload';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
@@ -30,6 +31,7 @@ export default function SettingsPage() {
   const [isLoadingEmail, setIsLoadingEmail] = useState(true);
   const [isSavingEmailPref, setIsSavingEmailPref] = useState(false);
   const [emailNotice, setEmailNotice] = useState('');
+  const [avatarStatus, setAvatarStatus] = useState<{ error?: string; success?: string }>({});
 
   useEffect(() => {
     api
@@ -137,7 +139,7 @@ export default function SettingsPage() {
             </Button>
           </Link>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3.5">
               <Avatar
@@ -165,6 +167,35 @@ export default function SettingsPage() {
               <p className="text-xs text-surface-400">
                 Member since {new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
               </p>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-surface-200 p-4 dark:border-surface-800">
+            <div className="mb-3">
+              <p className="text-sm font-medium text-surface-900 dark:text-surface-100">
+                Profile Picture
+              </p>
+              <p className="text-xs text-surface-500 dark:text-surface-400">
+                Add or update your photo so fellow students can recognize you in matches, chats, and sessions.
+              </p>
+            </div>
+            <AvatarUpload
+              src={user?.profile?.avatar}
+              alt={fullName}
+              size="lg"
+              onStatus={setAvatarStatus}
+            />
+            {avatarStatus.error && (
+              <div className="mt-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{avatarStatus.error}</span>
+              </div>
+            )}
+            {avatarStatus.success && (
+              <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{avatarStatus.success}</span>
+              </div>
             )}
           </div>
         </CardContent>

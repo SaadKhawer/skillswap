@@ -1,4 +1,4 @@
-import React from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 interface AvatarProps {
@@ -17,6 +17,12 @@ const sizeClasses = {
 };
 
 export function Avatar({ src, alt, fallback, size = 'md', className }: AvatarProps) {
+  const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src]);
+
   const initials = fallback || alt?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
   return (
@@ -27,10 +33,11 @@ export function Avatar({ src, alt, fallback, size = 'md', className }: AvatarPro
         className
       )}
     >
-      {src ? (
+      {src && !hasError ? (
         <img
           src={src}
           alt={alt || ''}
+          onError={() => setHasError(true)}
           className="h-full w-full object-cover"
         />
       ) : (

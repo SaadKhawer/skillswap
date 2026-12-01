@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { unlink } from 'fs/promises';
+import { basename, join } from 'path';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../../common/email/email.service';
 import { UpdateProfileDto } from './dto';
@@ -142,18 +144,60 @@ export class ProfileService {
     return this.getProfile(userId);
   }
 
+  /**
+   * Remove an old locally uploaded avatar file without failing if it no longer exists.
+   */
+  private async deleteLocalAvatar(avatarPath?: string | null) {
+    if (!avatarPath || !avatarPath.startsWith('/uploads/avatars/')) return;
+    const filename = basename(avatarPath);
+    if (!filename) return;
+    const fullPath = join(process.cwd(), 'uploads', 'avatars', filename);
+    await unlink(fullPath).catch(() => undefined);
+  }
+
   async updateAvatar(userId: string, avatarPath: string) {
     const profile = await this.prisma.profile.findUnique({
       where: { userId },
     });
 
     if (!profile) {
-      throw new NotFoundException('Profile not found. Please complete your profile first.');
+      await this.prisma.profile.create({
+        data: {
+          userId,
+          firstName: '',
+          lastName: '',
+          avatar: avatarPath,
+        },
+      });
+      return this.getProfile(userId);
+    }
+
+    if (profile.avatar && profile.avatar !== avatarPath) {
+      await this.deleteLocalAvatar(profile.avatar);
     }
 
     await this.prisma.profile.update({
       where: { userId },
       data: { avatar: avatarPath },
+    });
+
+    return this.getProfile(userId);
+  }
+
+  async removeAvatar(userId: string) {
+    const profile = await this.prisma.profile.findUnique({
+      where: { userId },
+    });
+
+    if (!profile) {
+      throw new NotFoundException('Profile not found.');
+    }
+
+    await this.deleteLocalAvatar(profile.avatar);
+
+    await this.prisma.profile.update({
+      where: { userId },
+      data: { avatar: null },
     });
 
     return this.getProfile(userId);
