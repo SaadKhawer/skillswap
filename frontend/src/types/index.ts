@@ -66,6 +66,7 @@ export interface User {
   role: UserRole;
   status: UserStatus;
   emailNotifications?: boolean;
+  skillCredits?: number;
   createdAt: string;
   updatedAt: string;
   profile?: Profile;
@@ -233,6 +234,9 @@ export interface Session {
   meetingLink?: string;
   meetingRoom?: string;
   notes?: string;
+  collaborativeNotes?: string | null;
+  notesLanguage?: string;
+  notesUpdatedAt?: string | null;
   teacherId: string;
   learnerId: string;
   skillId: string;
@@ -242,6 +246,7 @@ export interface Session {
   skill?: Skill;
   exchangeRequest?: ExchangeRequest;
   reviews?: Review[];
+  studyGuide?: SessionStudyGuide | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -539,4 +544,132 @@ export interface EmailLog {
   error?: string | null;
   sentAt?: string | null;
   createdAt: string;
+}
+
+// ═══════ Credits, Badges, Study Guides & Certificates ═══════
+
+export type CreditTxType =
+  | 'STARTER_BONUS'
+  | 'SESSION_TAUGHT'
+  | 'SESSION_LEARNED'
+  | 'BADGE_BONUS'
+  | 'ADMIN_ADJUSTMENT';
+
+export interface CreditTransaction {
+  id: string;
+  userId: string;
+  amount: number;
+  balanceAfter: number;
+  type: CreditTxType;
+  description: string;
+  sessionId?: string | null;
+  createdAt: string;
+}
+
+export interface UserBadge {
+  id: string;
+  userId: string;
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  awardedAt: string;
+}
+
+export interface BadgeCatalogItem {
+  slug: string;
+  name: string;
+  description: string;
+  icon: string;
+  rule: string;
+  unlocked: boolean;
+  awardedAt?: string | null;
+}
+
+export interface CreditsOverviewResponse {
+  balance: number;
+  totalEarned: number;
+  totalSpent: number;
+  completedTaught: number;
+  completedLearned: number;
+  transactions: CreditTransaction[];
+  badges: UserBadge[];
+  badgeCatalog: BadgeCatalogItem[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  avatar?: string | null;
+  university?: string | null;
+  department?: string | null;
+  skillCredits: number;
+  sessionsTaught: number;
+  sessionsLearned: number;
+  badgesCount: number;
+  certificatesCount: number;
+  averageRating: number;
+  reviewsCount: number;
+}
+
+export interface StudyQuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface SessionStudyGuide {
+  id: string;
+  sessionId: string;
+  summary: string;
+  keyTakeaways: string[];
+  quizQuestions: StudyQuizQuestion[];
+  practiceTasks: string[];
+  source: 'GEMINI' | 'FALLBACK';
+  learnerScore?: number | null;
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Certificate {
+  id: string;
+  verificationCode: string;
+  userId: string;
+  skillName: string;
+  title: string;
+  sessionsCount: number;
+  hoursTaught: number;
+  averageRating: number;
+  issuedAt: string;
+}
+
+export interface EligibleCertificateSkill {
+  skillId: string;
+  skillName: string;
+  sessionsTaught: number;
+  totalMinutes: number;
+  hoursTaught: number;
+  alreadyIssued: boolean;
+}
+
+export interface CertificatesOverviewResponse {
+  issued: Certificate[];
+  eligibleSkills: EligibleCertificateSkill[];
+  averageRating: number;
+}
+
+export interface CertificateVerificationResponse {
+  valid: boolean;
+  certificate: Certificate & {
+    holder: {
+      id: string;
+      name: string;
+      avatar?: string | null;
+      university?: string | null;
+      department?: string | null;
+    };
+  };
 }

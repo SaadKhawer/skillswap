@@ -216,5 +216,90 @@ export class MessagingGateway
       userId,
     });
   }
+
+  @SubscribeMessage('session:join')
+  async handleJoinSession(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { sessionId: string },
+  ) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId || !data?.sessionId) return { ok: false };
+
+    const session = await this.prisma.session.findUnique({
+      where: { id: data.sessionId },
+      select: {
+        id: true,
+        teacherId: true,
+        learnerId: true,
+        collaborativeNotes: true,
+        notesLanguage: true,
+        notesUpdatedAt: true,
+      },
+    });
+
+    if (!session || (session.teacherId !== userId && session.learnerId !== userId)) {
+      return { ok: false, error: 'Forbidden' };
+    }
+
+    client.join(`session:${data.sessionId}`);
+    return {
+      ok: true,
+      collaborativeNotes: session.collaborativeNotes ?? '',
+      notesLanguage: session.notesLanguage ?? 'markdown',
+      notesUpdatedAt: session.notesUpdatedAt,
+    };
+  }
+
+  @SubscribeMessage('session:notes_change')
+  async handleSessionNotesChange(
+    @ConnectedSocket() client: Socket,
+    @MessageBody()
+    data: { sessionId: string; collaborativeNotes: string; notesLanguage?: string },
+  ) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId || !data?.sessionId || typeof data.collaborativeNotes !== 'string') {
+      return { ok: false };
+    }
+
+    const session = await this.prisma.session.findUnique({
+      where: { id: data.sessionId },
+      select: { id: true, teacherId: true, learnerId: true, notesLanguage: true },
+    });
+
+    if (!session || (session.teacherId !== userId && session.learnerId !== userId)) {
+      return { ok: false, error: 'Forbidden' };
+    }
+
+    const allowedLanguages = new Set(['markdown', 'javascript', 'python', 'sql', 'html']);
+    const nextLanguage =
+      data.notesLanguage && allowedLanguages.has(data.notesLanguage)
+        ? data.notesLanguage
+        : session.notesLanguage;
+
+    const updated = await this.prisma.session.update({
+      where: { id: session.id },
+      data: {
+        collaborativeNotes: data.collaborativeNotes.slice(0, 50000),
+        notesLanguage: nextLanguage,
+        notesUpdatedAt: new Date(),
+      },
+      select: {
+        id: true,
+        collaborativeNotes: true,
+        notesLanguage: true,
+        notesUpdatedAt: true,
+      },
+    });
+
+    client.to(`session:${data.sessionId}`).emit('session:notes_updated', {
+      sessionId: data.sessionId,
+      collaborativeNotes: updated.collaborativeNotes,
+      notesLanguage: updated.notesLanguage,
+      notesUpdatedAt: updated.notesUpdatedAt,
+      updatedBy: userId,
+    });
+
+    return { ok: true, notesUpdatedAt: updated.notesUpdatedAt };
+  }
 }
 

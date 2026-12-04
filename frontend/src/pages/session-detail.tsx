@@ -9,6 +9,8 @@ import {
   EmptyState, LoadingState,
 } from '@/components/ui';
 import { JitsiRoomSection } from '@/components/sessions/jitsi-room';
+import { CollaborativePad } from '@/components/sessions/collaborative-pad';
+import { SessionStudyGuideCard } from '@/components/sessions/session-study-guide';
 import { StarRating } from '@/components/reviews/star-rating';
 import { ReviewFormDialog } from '@/components/reviews/review-form-dialog';
 import { ReportReviewDialog } from '@/components/reviews/report-review-dialog';
@@ -21,7 +23,7 @@ export default function SessionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const autoJoin = searchParams.get('join') === '1';
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isActing, setIsActing] = useState(false);
@@ -55,6 +57,9 @@ export default function SessionDetailPage() {
     try {
       const updated = await api.patch<Session>(`/sessions/${id}/${action}`);
       setSession(updated);
+      if (action === 'complete') {
+        await refreshUser();
+      }
       setFeedback(msg);
     } catch (err: any) {
       setError(err.message || `Failed to ${action} session`);
@@ -286,6 +291,20 @@ export default function SessionDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Real-time Collaborative Notes & Code Pad */}
+      <CollaborativePad
+        sessionId={session.id}
+        initialNotes={session.collaborativeNotes}
+        initialLanguage={session.notesLanguage}
+        initialUpdatedAt={session.notesUpdatedAt}
+      />
+
+      {/* AI Post-Session Study Guide & Interactive Quiz */}
+      <SessionStudyGuideCard
+        sessionId={session.id}
+        initialGuide={session.studyGuide}
+      />
 
       {/* Reviews Section */}
       <Card>

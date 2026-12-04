@@ -4,6 +4,7 @@ import {
   ConflictException,
   BadRequestException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +12,7 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../../common/email/email.service';
+import { CreditsService } from '../credits/credits.service';
 import { RegisterDto, LoginDto, ChangePasswordDto } from './dto';
 
 interface TokenPayload {
@@ -28,6 +30,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
+    @Optional() private readonly creditsService?: CreditsService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -71,6 +74,7 @@ export class AuthService {
     });
 
     await this.updateRefreshToken(user.id, tokens.refreshToken);
+    await this.creditsService?.ensureStarterLedger(user.id);
 
     return {
       accessToken: tokens.accessToken,

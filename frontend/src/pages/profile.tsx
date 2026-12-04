@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Edit3, MapPin, GraduationCap, BookOpen, Target,
-  Globe, Github, Linkedin, Calendar, AlertCircle,
+  Globe, Github, Linkedin, Calendar, AlertCircle, Coins, Award,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle,
@@ -107,6 +107,14 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-white">{fullName}</h2>
                 <Badge variant="default">{profileUser.role}</Badge>
+                <Link
+                  to="/app/achievements"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                  <Coins className="h-3 w-3 text-amber-600" />
+                  {profileUser.skillCredits ?? 3} Credits
+                  <Award className="ml-1 h-3 w-3 text-primary-600" />
+                </Link>
                 {profileUser.ratingStats && (
                   <Link
                     to="/app/reviews"

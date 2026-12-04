@@ -3,13 +3,20 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { ExchangeRequestStatus, Prisma, SessionMode, SessionStatus } from '@prisma/client';
 import { v4 as uuid } from 'uuid';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../../common/email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CreateSessionDto, QuerySessionsDto, RescheduleSessionDto } from './dto';
+import { CreditsService } from '../credits/credits.service';
+import {
+  CreateSessionDto,
+  QuerySessionsDto,
+  RescheduleSessionDto,
+  UpdateSessionNotesDto,
+} from './dto';
 
 const PUBLIC_USER_SELECT = {
   id: true,
@@ -44,6 +51,7 @@ const SESSION_INCLUDE = {
       target: { select: PUBLIC_USER_SELECT },
     },
   },
+  studyGuide: true,
 };
 
 @Injectable()
@@ -52,6 +60,7 @@ export class SessionsService {
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
     private readonly emailService: EmailService,
+    @Optional() private readonly creditsService?: CreditsService,
   ) {}
 
   private buildJitsiRoomSlug(): string {
@@ -442,6 +451,19 @@ export class SessionsService {
         data: { lastActiveAt: new Date() },
       });
 
+      if (this.creditsService) {
+        await this.creditsService.recordSessionCompletionCredits(tx, {
+          sessionId: existing.id,
+          teacherId: existing.teacherId,
+          learnerId: existing.learnerId,
+          skillName: existing.skill.name,
+        });
+        await Promise.all([
+          this.creditsService.evaluateAndAwardBadges(existing.teacherId, tx),
+          this.creditsService.evaluateAndAwardBadges(existing.learnerId, tx),
+        ]);
+      }
+
       const partnerId = userId === existing.teacherId ? existing.learnerId : existing.teacherId;
       const actor = userId === existing.teacherId ? existing.teacher : existing.learner;
       const targetUser = userId === existing.teacherId ? existing.learner : existing.teacher;
@@ -547,6 +569,40 @@ export class SessionsService {
     });
 
     return updated;
+  }
+
+  async updateCollaborativeNotes(
+    userId: string,
+    id: string,
+    dto: UpdateSessionNotesDto,
+  ) {
+    const existing = await this.prisma.session.findUnique({
+      where: { id },
+      select: { id: true, teacherId: true, learnerId: true, notesLanguage: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Session not found');
+    }
+
+    if (existing.teacherId !== userId && existing.learnerId !== userId) {
+      throw new ForbiddenException('You do not have permission to edit session notes');
+    }
+
+    return this.prisma.session.update({
+      where: { id },
+      data: {
+        collaborativeNotes: dto.collaborativeNotes,
+        notesLanguage: dto.notesLanguage ?? existing.notesLanguage,
+        notesUpdatedAt: new Date(),
+      },
+      select: {
+        id: true,
+        collaborativeNotes: true,
+        notesLanguage: true,
+        notesUpdatedAt: true,
+      },
+    });
   }
 }
 

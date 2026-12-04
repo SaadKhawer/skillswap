@@ -107,6 +107,14 @@ enum EmailStatus {
   SKIPPED
 }
 
+enum CreditTxType {
+  STARTER_BONUS
+  SESSION_TAUGHT
+  SESSION_LEARNED
+  BADGE_BONUS
+  ADMIN_ADJUSTMENT
+}
+
 // ═══════════════════════════════════════════════════════════════
 // USER & PROFILE
 // ═══════════════════════════════════════════════════════════════
@@ -118,6 +126,7 @@ model User {
   role               UserRole   @default(STUDENT)
   status             UserStatus @default(ACTIVE)
   emailNotifications Boolean    @default(true) @map("email_notifications")
+  skillCredits       Int        @default(3) @map("skill_credits")
   lastActiveAt       DateTime?  @map("last_active_at")
   createdAt          DateTime   @default(now()) @map("created_at")
   updatedAt          DateTime   @updatedAt @map("updated_at")
@@ -165,6 +174,11 @@ model User {
   // AI Suggestions & Email Logs
   aiSuggestions AiSuggestion[]
   emailLogs     EmailLog[]
+
+  // Credits, Badges & Certificates
+  creditTransactions CreditTransaction[]
+  badges             UserBadge[]
+  certificates       Certificate[]
 
   @@index([email])
   @@index([status])
@@ -393,9 +407,12 @@ model Session {
   endedAt     DateTime? @map("ended_at")
   duration    Int? /// planned duration in minutes
   location    String? /// room name or address for in-person
-  meetingLink String? @map("meeting_link") /// URL for online sessions
-  meetingRoom String? @map("meeting_room") /// Jitsi room slug for online sessions
-  notes       String?
+  meetingLink        String?   @map("meeting_link") /// URL for online sessions
+  meetingRoom        String?   @map("meeting_room") /// Jitsi room slug for online sessions
+  notes              String?
+  collaborativeNotes String?   @map("collaborative_notes")
+  notesLanguage      String    @default("markdown") @map("notes_language")
+  notesUpdatedAt     DateTime? @map("notes_updated_at")
 
   teacherId String @map("teacher_id")
   teacher   User   @relation("SessionTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
@@ -409,7 +426,8 @@ model Session {
   exchangeRequestId String?          @map("exchange_request_id")
   exchangeRequest   ExchangeRequest? @relation(fields: [exchangeRequestId], references: [id], onDelete: SetNull)
 
-  reviews Review[]
+  reviews    Review[]
+  studyGuide SessionStudyGuide?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -585,4 +603,75 @@ model EmailLog {
   @@index([userId, createdAt])
   @@index([status])
   @@map("email_logs")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TIME-CREDIT WALLET, BADGES, STUDY GUIDES & CERTIFICATES
+// ═══════════════════════════════════════════════════════════════
+
+model CreditTransaction {
+  id           String       @id @default(uuid())
+  userId       String       @map("user_id")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Int
+  balanceAfter Int          @map("balance_after")
+  type         CreditTxType
+  description  String
+  sessionId    String?      @map("session_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("credit_transactions")
+}
+
+model UserBadge {
+  id          String @id @default(uuid())
+  userId      String @map("user_id")
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug        String
+  name        String
+  description String
+  icon        String
+
+  awardedAt DateTime @default(now()) @map("awarded_at")
+
+  @@unique([userId, slug])
+  @@index([userId])
+  @@map("user_badges")
+}
+
+model SessionStudyGuide {
+  id            String    @id @default(uuid())
+  sessionId     String    @unique @map("session_id")
+  session       Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  summary       String
+  keyTakeaways  Json      @map("key_takeaways")
+  quizQuestions Json      @map("quiz_questions")
+  practiceTasks Json      @map("practice_tasks")
+  source        String    @default("GEMINI")
+  learnerScore  Int?      @map("learner_score")
+  completedAt   DateTime? @map("completed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("session_study_guides")
+}
+
+model Certificate {
+  id               String   @id @default(uuid())
+  verificationCode String   @unique @map("verification_code")
+  userId           String   @map("user_id")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillName        String   @map("skill_name")
+  title            String
+  sessionsCount    Int      @map("sessions_count")
+  hoursTaught      Float    @map("hours_taught")
+  averageRating    Float    @default(0) @map("average_rating")
+  issuedAt         DateTime @default(now()) @map("issued_at")
+
+  @@index([userId])
+  @@index([verificationCode])
+  @@map("certificates")
 }

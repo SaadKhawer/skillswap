@@ -3,7 +3,12 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { SessionsService } from './sessions.service';
-import { CreateSessionDto, QuerySessionsDto, RescheduleSessionDto } from './dto';
+import {
+  CreateSessionDto,
+  QuerySessionsDto,
+  RescheduleSessionDto,
+  UpdateSessionNotesDto,
+} from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -58,6 +63,16 @@ export class SessionsController {
   @ApiOperation({ summary: 'Cancel a scheduled session' })
   cancel(@CurrentUser('id') userId: string, @Param('id') id: string) {
     return this.sessionsService.cancel(userId, id);
+  }
+
+  @Patch(':id/notes')
+  @ApiOperation({ summary: 'Save collaborative live pad notes/code for a session' })
+  updateNotes(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateSessionNotesDto,
+  ) {
+    return this.sessionsService.updateCollaborativeNotes(userId, id, dto);
   }
 }
 

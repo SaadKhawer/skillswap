@@ -30,6 +30,37 @@ describe('SessionsService', () => {
     service = new SessionsService(prisma, notificationsService, emailService);
   });
 
+  it('updates collaborative notes for a participant and rejects outsiders', async () => {
+    prisma.session.findUnique.mockResolvedValueOnce({
+      id: 'sess-1',
+      teacherId: 'u1',
+      learnerId: 'u2',
+      notesLanguage: 'markdown',
+    });
+    prisma.session.update.mockResolvedValueOnce({
+      id: 'sess-1',
+      collaborativeNotes: 'console.log("hello")',
+      notesLanguage: 'javascript',
+      notesUpdatedAt: new Date(),
+    });
+
+    const saved = await service.updateCollaborativeNotes('u1', 'sess-1', {
+      collaborativeNotes: 'console.log("hello")',
+      notesLanguage: 'javascript',
+    });
+    expect(saved.notesLanguage).toBe('javascript');
+
+    prisma.session.findUnique.mockResolvedValueOnce({
+      id: 'sess-1',
+      teacherId: 'u1',
+      learnerId: 'u2',
+      notesLanguage: 'markdown',
+    });
+    await expect(
+      service.updateCollaborativeNotes('u3', 'sess-1', { collaborativeNotes: 'hack' }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
   it('auto-generates a Jitsi Meet link and room slug for online sessions when no custom link is given', async () => {
     const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     prisma.exchangeRequest.findUnique.mockResolvedValue({

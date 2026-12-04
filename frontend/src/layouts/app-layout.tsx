@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid, User, PieChart, Bell, Calendar, Folder, FileText, MessageSquare,
   Settings, LogOut, Repeat2, Menu, X, Check, Search, Sun, Moon, Download, Plus,
-  Workflow, Layers, Users, Star,
+  Workflow, Layers, Users, Star, Award, Coins,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Avatar } from '@/components/ui';
@@ -21,6 +21,7 @@ const sidebarItems = [
   { name: 'Calendar', href: '/app/sessions', icon: Calendar },
   { name: 'Files', href: '/app/browse', icon: Folder },
   { name: 'Documents', href: '/app/skills', icon: FileText },
+  { name: 'Awards', href: '/app/achievements', icon: Award },
   { name: 'Chat', href: '/app/messages', icon: MessageSquare },
 ];
 
@@ -28,6 +29,7 @@ const topTabs = [
   { name: 'Dashboard', href: '/app', icon: LayoutGrid },
   { name: 'Workflows', href: '/app/requests', icon: Workflow },
   { name: 'Integrations', href: '/app/matches', icon: Layers },
+  { name: 'Credits & Awards', href: '/app/achievements', icon: Award },
 ];
 
 interface SidebarProps {
@@ -351,6 +353,16 @@ function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
               Dark
             </button>
           </div>
+
+          {/* Skill Credits Pill */}
+          <Link
+            to="/app/achievements"
+            title="Skill Credits & Badges"
+            className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300 sm:inline-flex"
+          >
+            <Coins className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+            <span>{user?.skillCredits ?? 3} Credits</span>
+          </Link>
 
           {/* Notification Bell */}
           <div className="relative">

@@ -22,6 +22,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AiModule } from './modules/ai/ai.module';
+import { CreditsModule } from './modules/credits/credits.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { AiModule } from './modules/ai/ai.module';
     ReportsModule,
     AdminModule,
     AiModule,
+    CreditsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

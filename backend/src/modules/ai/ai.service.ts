@@ -1,8 +1,30 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AiSuggestionType } from '@prisma/client';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { CreditsService } from '../credits/credits.service';
+
+export interface StudyQuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+interface ParsedStudyGuide {
+  summary: string;
+  keyTakeaways: string[];
+  quizQuestions: StudyQuizQuestion[];
+  practiceTasks: string[];
+}
 
 interface ParsedSuggestion {
   skillName: string;
@@ -20,6 +42,7 @@ export class AiService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    @Optional() private readonly creditsService?: CreditsService,
   ) {
     const apiKey = this.config.get<string>('GEMINI_API_KEY')?.trim();
     this.modelName = this.config.get<string>('GEMINI_MODEL')?.trim() || 'gemini-2.5-flash';
@@ -215,25 +238,7 @@ Each object must follow this exact schema:
 ]`;
 
     const candidateModels = Array.from(new Set([this.modelName, 'gemini-2.5-flash']));
-    let raw = '';
-    let lastError: Error | null = null;
-
-    for (const modelId of candidateModels) {
-      try {
-        const model = this.genAI.getGenerativeModel({ model: modelId });
-        const result = await model.generateContent(prompt);
-        raw = result.response.text().trim();
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err as Error;
-        this.logger.warn(`Gemini model "${modelId}" failed: ${lastError.message}`);
-      }
-    }
-
-    if (lastError) {
-      throw lastError;
-    }
+    const raw = await this.runGeminiPrompt(prompt, candidateModels);
 
     const jsonMatch = raw.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
@@ -350,5 +355,297 @@ Each object must follow this exact schema:
     }
 
     return picks;
+  }
+
+  /**
+   * Shared Gemini completion runner with automatic fallback across configured candidate models.
+   */
+  private async runGeminiPrompt(prompt: string, candidateModels?: string[]): Promise<string> {
+    if (!this.genAI) {
+      throw new Error('Gemini API key is not configured');
+    }
+
+    const models = candidateModels ?? Array.from(new Set([this.modelName, 'gemini-2.5-flash']));
+    let lastError: Error | null = null;
+
+    for (const modelId of models) {
+      try {
+        const model = this.genAI.getGenerativeModel({ model: modelId });
+        const result = await model.generateContent(prompt);
+        return result.response.text().trim();
+      } catch (err) {
+        lastError = err as Error;
+        this.logger.warn(`Gemini model "${modelId}" failed: ${lastError.message}`);
+      }
+    }
+
+    throw lastError ?? new Error('Gemini generation failed');
+  }
+
+  private async assertSessionParticipant(userId: string, sessionId: string) {
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId },
+      include: {
+        skill: { include: { category: true } },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Session not found');
+    }
+
+    if (session.teacherId !== userId && session.learnerId !== userId) {
+      throw new ForbiddenException('You do not have permission to access this session');
+    }
+
+    return session;
+  }
+
+  async getSessionStudyGuide(userId: string, sessionId: string) {
+    await this.assertSessionParticipant(userId, sessionId);
+    const guide = await this.prisma.sessionStudyGuide.findUnique({
+      where: { sessionId },
+    });
+    return {
+      studyGuide: guide,
+      configured: this.genAI !== null,
+    };
+  }
+
+  async generateSessionStudyGuide(userId: string, sessionId: string) {
+    const session = await this.assertSessionParticipant(userId, sessionId);
+    const skillName = session.skill?.name || 'Skill Exchange';
+    const categoryName = session.skill?.category?.name || 'General';
+    const notesContext = [session.notes, session.collaborativeNotes]
+      .filter((v) => v && v.trim().length > 0)
+      .join('\n\n')
+      .slice(0, 3500);
+
+    let parsedGuide: ParsedStudyGuide | null = null;
+    let source: 'GEMINI' | 'FALLBACK' = 'FALLBACK';
+
+    if (this.genAI) {
+      try {
+        const prompt = `You are a university peer-tutoring assistant on SkillSwap.
+Create a focused post-session study guide and interactive 5-question multiple-choice quiz based on this student session.
+
+Session Details:
+- Skill Topic: ${skillName} (${categoryName})
+- Planned Duration: ${session.duration ?? 60} minutes
+- Session & Collaborative Notes:
+${notesContext || 'No written notes were captured yet; base the study guide on core fundamentals and practical application of ' + skillName + '.'}
+
+Respond ONLY with valid JSON (no markdown fences) using this exact structure:
+{
+  "summary": "2-3 sentence recap of what was covered and why it matters.",
+  "keyTakeaways": ["3 to 4 concise bullet takeaways"],
+  "quizQuestions": [
+    {
+      "question": "Clear conceptual or practical question about ${skillName}",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctIndex": 0,
+      "explanation": "One short sentence explaining the correct answer."
+    }
+  ],
+  "practiceTasks": ["3 concrete follow-up exercises to reinforce the session"]
+}
+Provide exactly 5 quizQuestions with 4 options each and correctIndex between 0 and 3.`;
+
+        const raw = await this.runGeminiPrompt(prompt);
+        const match = raw.match(/\{[\s\S]*\}/);
+        if (match) {
+          const obj = JSON.parse(match[0]);
+          const validQuestions: StudyQuizQuestion[] = Array.isArray(obj?.quizQuestions)
+            ? obj.quizQuestions
+                .filter(
+                  (q: any) =>
+                    typeof q?.question === 'string' &&
+                    Array.isArray(q?.options) &&
+                    q.options.length === 4 &&
+                    typeof q?.correctIndex === 'number' &&
+                    q.correctIndex >= 0 &&
+                    q.correctIndex <= 3,
+                )
+                .slice(0, 5)
+                .map((q: any) => ({
+                  question: String(q.question).trim(),
+                  options: q.options.map((opt: any) => String(opt).trim()),
+                  correctIndex: Number(q.correctIndex),
+                  explanation:
+                    typeof q.explanation === 'string' && q.explanation.trim()
+                      ? q.explanation.trim()
+                      : 'Review the core concept discussed during the session.',
+                }))
+            : [];
+
+          if (typeof obj?.summary === 'string' && validQuestions.length >= 3) {
+            parsedGuide = {
+              summary: obj.summary.trim(),
+              keyTakeaways: Array.isArray(obj.keyTakeaways)
+                ? obj.keyTakeaways.map((t: any) => String(t).trim()).filter(Boolean).slice(0, 5)
+                : [],
+              quizQuestions: validQuestions,
+              practiceTasks: Array.isArray(obj.practiceTasks)
+                ? obj.practiceTasks.map((t: any) => String(t).trim()).filter(Boolean).slice(0, 4)
+                : [],
+            };
+            source = 'GEMINI';
+          }
+        }
+      } catch (err) {
+        this.logger.warn(`Gemini study-guide fallback triggered: ${(err as Error).message}`);
+      }
+    }
+
+    if (!parsedGuide) {
+      parsedGuide = this.buildStudyGuideFallback(skillName, notesContext);
+      source = 'FALLBACK';
+    }
+
+    const saved = await this.prisma.sessionStudyGuide.upsert({
+      where: { sessionId },
+      create: {
+        sessionId,
+        summary: parsedGuide.summary,
+        keyTakeaways: parsedGuide.keyTakeaways as any,
+        quizQuestions: parsedGuide.quizQuestions as any,
+        practiceTasks: parsedGuide.practiceTasks as any,
+        source,
+      },
+      update: {
+        summary: parsedGuide.summary,
+        keyTakeaways: parsedGuide.keyTakeaways as any,
+        quizQuestions: parsedGuide.quizQuestions as any,
+        practiceTasks: parsedGuide.practiceTasks as any,
+        source,
+        learnerScore: null,
+        completedAt: null,
+      },
+    });
+
+    return {
+      studyGuide: saved,
+      configured: this.genAI !== null,
+    };
+  }
+
+  async submitSessionQuiz(userId: string, sessionId: string, answers: number[]) {
+    await this.assertSessionParticipant(userId, sessionId);
+
+    const guide = await this.prisma.sessionStudyGuide.findUnique({
+      where: { sessionId },
+    });
+
+    if (!guide) {
+      throw new NotFoundException('Generate a study guide before submitting quiz answers');
+    }
+
+    const questions = (guide.quizQuestions as unknown as StudyQuizQuestion[]) || [];
+    if (questions.length === 0) {
+      throw new BadRequestException('This study guide has no quiz questions');
+    }
+
+    let correctCount = 0;
+    questions.forEach((q, idx) => {
+      if (answers[idx] === q.correctIndex) {
+        correctCount += 1;
+      }
+    });
+
+    const score = Math.round((correctCount / questions.length) * 100);
+
+    const updated = await this.prisma.sessionStudyGuide.update({
+      where: { sessionId },
+      data: {
+        learnerScore: score,
+        completedAt: new Date(),
+      },
+    });
+
+    const newlyAwardedBadges =
+      (await this.creditsService?.evaluateAndAwardBadges(userId)) ?? [];
+
+    return {
+      studyGuide: updated,
+      score,
+      correctCount,
+      totalQuestions: questions.length,
+      newlyAwardedBadges,
+    };
+  }
+
+  private buildStudyGuideFallback(skillName: string, notesContext: string): ParsedStudyGuide {
+    return {
+      summary: notesContext
+        ? `This ${skillName} peer session covered hands-on concepts captured in your shared session notes. Review the takeaways below and test your recall with the 5-question check.`
+        : `This ${skillName} session introduced core principles and practical workflows. Complete the quick comprehension quiz and practice tasks below to lock in what you learned.`,
+      keyTakeaways: [
+        `Break down ${skillName} tasks into small, verifiable steps before writing full solutions.`,
+        'Identify common mistakes early by testing assumptions against concrete examples.',
+        'Document reusable patterns in your session pad so both peers can revisit them later.',
+      ],
+      quizQuestions: [
+        {
+          question: `What is the most effective way to retain new concepts after a ${skillName} session?`,
+          options: [
+            'Apply them in a small hands-on exercise within 24 hours',
+            'Wait until exams to look at notes again',
+            'Skip practice and only watch recordings',
+            'Memorize syntax without understanding why it works',
+          ],
+          correctIndex: 0,
+          explanation: 'Active recall and immediate hands-on practice cement long-term understanding.',
+        },
+        {
+          question: `When troubleshooting an issue in ${skillName}, what should you do first?`,
+          options: [
+            'Rewrite everything from scratch immediately',
+            'Isolate the smallest failing input or step and verify expectations',
+            'Ignore warnings and change unrelated files',
+            'Stop asking clarifying questions',
+          ],
+          correctIndex: 1,
+          explanation: 'Isolating a minimal reproducible case locates root causes quickly.',
+        },
+        {
+          question: 'Why are shared collaborative notes useful during a peer exchange?',
+          options: [
+            'They replace the need to communicate',
+            'They capture live examples, terminology, and next steps for both peers',
+            'They automatically finish assignments for you',
+            'They lock the session from future reviews',
+          ],
+          correctIndex: 1,
+          explanation: 'Shared notes act as a persistent reference of code and explanations.',
+        },
+        {
+          question: `How can you verify mastery of a ${skillName} sub-topic before teaching someone else?`,
+          options: [
+            'Explain the concept simply and walk through an example without notes',
+            'Copy definitions verbatim',
+            'Avoid edge cases',
+            'Only study definitions',
+          ],
+          correctIndex: 0,
+          explanation: 'Teaching a clear example exposes any remaining gaps in understanding.',
+        },
+        {
+          question: 'What makes a follow-up peer session most productive?',
+          options: [
+            'Arriving without a goal',
+            'Bringing specific questions from your practice attempts',
+            'Changing topics every 5 minutes',
+            'Skipping feedback after the call',
+          ],
+          correctIndex: 1,
+          explanation: 'Targeted questions from real practice turn sessions into rapid breakthroughs.',
+        },
+      ],
+      practiceTasks: [
+        `Build a 15-minute mini exercise applying today's ${skillName} takeaway.`,
+        'Summarize the trickiest concept in 3 sentences inside the collaborative notes pad.',
+        'Schedule a follow-up swap or leave peer feedback to close the learning loop.',
+      ],
+    };
   }
 }

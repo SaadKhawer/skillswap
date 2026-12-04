@@ -30,6 +30,8 @@ import NotificationsPage from '@/pages/notifications';
 import ProfilePage from '@/pages/profile';
 import EditProfilePage from '@/pages/edit-profile';
 import SettingsPage from '@/pages/settings';
+import AchievementsPage from '@/pages/achievements';
+import VerifyCertificatePage from '@/pages/verify-certificate';
 import AdminLoginPage from '@/pages/admin/login';
 import AdminOverviewPage from '@/pages/admin/overview';
 import AdminStudentsPage from '@/pages/admin/students';
@@ -57,6 +59,8 @@ export default function App() {
           <Route path="/register" element={<GuestRoute><RegisterPage /></GuestRoute>} />
           <Route path="/forgot-password" element={<GuestRoute><ForgotPasswordPage /></GuestRoute>} />
           <Route path="/reset-password" element={<GuestRoute><ResetPasswordPage /></GuestRoute>} />
+          <Route path="/verify" element={<VerifyCertificatePage />} />
+          <Route path="/verify/:code" element={<VerifyCertificatePage />} />
 
           {/* Protected app routes */}
           <Route path="/app" element={<ProtectedRoute><AppLayout><DashboardPage /></AppLayout></ProtectedRoute>} />
@@ -83,6 +87,7 @@ export default function App() {
           <Route path="/app/profile" element={<ProtectedRoute><AppLayout><ProfilePage /></AppLayout></ProtectedRoute>} />
           <Route path="/app/profile/edit" element={<ProtectedRoute><AppLayout><EditProfilePage /></AppLayout></ProtectedRoute>} />
           <Route path="/app/settings" element={<ProtectedRoute><AppLayout><SettingsPage /></AppLayout></ProtectedRoute>} />
+          <Route path="/app/achievements" element={<ProtectedRoute><AppLayout><AchievementsPage /></AppLayout></ProtectedRoute>} />
 
           {/* Admin routes */}
           <Route path="/admin/login" element={<AdminGuestRoute><AdminLoginPage /></AdminGuestRoute>} />

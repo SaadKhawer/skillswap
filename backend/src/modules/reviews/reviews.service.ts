@@ -4,11 +4,13 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { SessionStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../../common/email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CreditsService } from '../credits/credits.service';
 import { CreateReviewDto, ReportReviewDto } from './dto';
 
 const PUBLIC_USER_SELECT = {
@@ -46,6 +48,7 @@ export class ReviewsService {
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
     private readonly emailService: EmailService,
+    @Optional() private readonly creditsService?: CreditsService,
   ) {}
 
   async getRatingStats(targetId: string) {
@@ -168,6 +171,8 @@ export class ReviewsService {
       rating: dto.rating,
       comment: dto.comment?.trim() || null,
     });
+
+    await this.creditsService?.evaluateAndAwardBadges(target.id);
 
     return review;
   }

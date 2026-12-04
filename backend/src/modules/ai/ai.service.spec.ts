@@ -22,6 +22,12 @@ describe('AiService', () => {
       learningGoal: { findMany: jest.fn() },
       skill: { findMany: jest.fn() },
       skillCategory: { findMany: jest.fn() },
+      session: { findUnique: jest.fn() },
+      sessionStudyGuide: {
+        findUnique: jest.fn(),
+        upsert: jest.fn(),
+        update: jest.fn(),
+      },
     };
     config = {
       get: jest.fn(() => undefined),
@@ -68,5 +74,36 @@ describe('AiService', () => {
     });
 
     await expect(service.dismissSuggestion('u1', 'sug-1')).rejects.toThrow(ForbiddenException);
+  });
+
+  it('generates fallback study guide & grades quiz submission accurately', async () => {
+    prisma.session.findUnique.mockResolvedValue({
+      id: 'sess-1',
+      teacherId: 'u1',
+      learnerId: 'u2',
+      duration: 60,
+      notes: 'Covered React hooks',
+      collaborativeNotes: 'const [x, setX] = useState(0);',
+      skill: { id: 'sk-1', name: 'React', category: { name: 'Programming' } },
+    });
+    prisma.sessionStudyGuide.upsert.mockImplementation(async ({ create }: any) => ({
+      id: 'sg-1',
+      ...create,
+    }));
+
+    const generated = await service.generateSessionStudyGuide('u2', 'sess-1');
+    expect(generated.studyGuide.source).toBe('FALLBACK');
+    expect(generated.studyGuide.quizQuestions).toHaveLength(5);
+
+    prisma.sessionStudyGuide.findUnique.mockResolvedValue(generated.studyGuide);
+    prisma.sessionStudyGuide.update.mockImplementation(async ({ data }: any) => ({
+      ...generated.studyGuide,
+      ...data,
+    }));
+
+    // Fallback correctIndex order is [0, 1, 1, 0, 1] -> 5/5 = 100%
+    const graded = await service.submitSessionQuiz('u2', 'sess-1', [0, 1, 1, 0, 1]);
+    expect(graded.score).toBe(100);
+    expect(graded.correctCount).toBe(5);
   });
 });
