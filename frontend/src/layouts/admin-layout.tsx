@@ -266,7 +266,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                     key={tab.name}
                     to={tab.href}
                     className={cn(
-                      'rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors',
+                      'rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-xs',
                       active
                         ? 'bg-[#E4F3EF] text-[#0E7C66] dark:bg-[#1D3530] dark:text-[#E4F3EF]'
                         : 'text-[#6B7280] hover:text-[#111827] dark:text-surface-400 dark:hover:text-white',
@@ -346,7 +346,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                 {notifOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
-                    <div className="absolute right-0 z-50 mt-2 w-80 rounded-[20px] border border-surface-200 bg-white p-3.5 shadow-modal dark:border-[#1D3530] dark:bg-[#172521]">
+                    <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-2rem)] max-w-80 rounded-[20px] border border-surface-200 bg-white p-3.5 shadow-modal dark:border-[#1D3530] dark:bg-[#172521] sm:w-80">
                       <div className="flex items-center justify-between border-b border-surface-100 pb-2 dark:border-[#1D3530]">
                         <span className="text-xs font-semibold">
                           Admin Notifications ({unreadCount})
@@ -443,6 +443,14 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                         <p className="truncate text-[11px] text-[#6B7280]">{user?.email}</p>
                       </div>
                       <Link
+                        to="/admin/analytics"
+                        onClick={() => setAvatarOpen(false)}
+                        className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-[#E4F3EF] dark:hover:bg-[#1D3530] md:hidden"
+                      >
+                        <BarChart3 className="h-3.5 w-3.5" />
+                        Analytics
+                      </Link>
+                      <Link
                         to="/admin/settings"
                         onClick={() => setAvatarOpen(false)}
                         className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-[#E4F3EF] dark:hover:bg-[#1D3530]"
@@ -465,7 +473,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="p-4 lg:p-6">{children}</main>
+        <main className="p-3 sm:p-4 lg:p-6">{children}</main>
       </div>
     </div>
   );

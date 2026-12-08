@@ -10,7 +10,7 @@ import {
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden bg-primary-50 pt-24 pb-20 sm:pb-24 dark:bg-[#000000]">
+    <section className="relative overflow-hidden bg-primary-50 pt-28 pb-16 sm:pt-28 sm:pb-24 dark:bg-[#000000]">
       {/* Decorative ambient glow, blurred photo collage, and readability overlays */}
       <div
         aria-hidden="true"

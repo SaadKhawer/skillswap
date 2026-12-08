@@ -211,9 +211,9 @@ export default function DashboardPage() {
       )}
 
       {/* ═══════════════ ROW 1: Greeting + Dashed "+" + 3 Quick Action Cards ═══════════════ */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
         {/* Greeting */}
-        <div className="flex flex-col justify-center lg:col-span-4">
+        <div className="col-span-2 flex flex-col justify-center lg:col-span-4">
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-surface-900 dark:text-white">
               Hi, {firstName}!
@@ -674,7 +674,7 @@ export default function DashboardPage() {
         {/* Progress Rings + Next Action Card */}
         <div className="flex flex-col gap-4 lg:col-span-4">
           {/* Two Progress Rings */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Link to="/app/profile/edit">
               <Card className="h-full transition-colors hover:border-primary-200">
                 <CardContent className="flex items-center gap-3 p-4">

@@ -244,7 +244,7 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
             )}
 
             <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-3" noValidate>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="reg-first" className="sr-only">First name</label>
                   <div className="relative">
@@ -328,8 +328,8 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="col-span-3 sm:col-span-1">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div>
                   <label htmlFor="reg-uni" className="sr-only">University</label>
                   <div className="relative">
                     <GraduationCap className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#6B7280]" />
@@ -343,7 +343,7 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     />
                   </div>
                 </div>
-                <div className="col-span-2 sm:col-span-1">
+                <div>
                   <label htmlFor="reg-dept" className="sr-only">Department</label>
                   <input
                     id="reg-dept"
@@ -354,7 +354,7 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     className={cn(inputBase, 'h-10 pl-3 text-xs')}
                   />
                 </div>
-                <div className="col-span-1">
+                <div>
                   <label htmlFor="reg-sem" className="sr-only">Semester</label>
                   <input
                     id="reg-sem"

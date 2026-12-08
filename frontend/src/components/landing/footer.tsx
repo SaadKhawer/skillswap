@@ -21,7 +21,7 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-12 sm:grid-cols-3">
+          <div className="grid w-full grid-cols-2 gap-8 sm:grid-cols-3 sm:gap-12 lg:w-auto">
             <div>
               <p className="caption-3 uppercase tracking-wider text-surface-400">Platform</p>
               <div className="mt-4 flex flex-col gap-3">
@@ -68,7 +68,7 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#313131] bg-[#1F1F1F] p-6">
+          <div className="w-full rounded-2xl border border-[#313131] bg-[#1F1F1F] p-5 sm:p-6 lg:w-auto">
             <p className="title-3 text-white">Ready to exchange skills</p>
             <p className="caption-2 mt-2 text-surface-300">Join fellow students learning without tuition fees.</p>
             <Link

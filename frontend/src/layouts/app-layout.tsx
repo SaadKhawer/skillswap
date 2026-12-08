@@ -322,9 +322,31 @@ function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
           </div>
         </form>
 
-        {/* Right: Theme Toggle, Bell, Settings, Export, Add New, Avatar */}
-        <div className="flex items-center gap-2">
-          {/* Light / Dark Toggle */}
+        {/* Right: Theme Toggle, Credits, Search, Bell, Settings, Export, Add New, Avatar */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Mobile quick search shortcut */}
+          <Link to="/app/browse" className="sm:hidden">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-xl text-surface-500 dark:text-surface-400"
+              aria-label="Browse skills"
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+          </Link>
+
+          {/* Compact mobile Light/Dark toggle */}
+          <button
+            type="button"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-surface-200 bg-surface-50 text-surface-600 transition-colors hover:bg-surface-100 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300 sm:hidden"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          {/* Desktop Light / Dark Toggle */}
           <div className="hidden items-center rounded-full border border-surface-200 bg-surface-50 p-0.5 dark:border-surface-700 dark:bg-surface-800 sm:inline-flex">
             <button
               type="button"
@@ -354,14 +376,17 @@ function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
             </button>
           </div>
 
-          {/* Skill Credits Pill */}
+          {/* Skill Credits Pill (visible on mobile & desktop) */}
           <Link
             to="/app/achievements"
             title="Skill Credits & Badges"
-            className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300 sm:inline-flex"
+            className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300 sm:gap-1.5 sm:px-2.5"
           >
             <Coins className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-            <span>{user?.skillCredits ?? 3} Credits</span>
+            <span>
+              {user?.skillCredits ?? 3}
+              <span className="hidden sm:inline"> Credits</span>
+            </span>
           </Link>
 
           {/* Notification Bell */}
@@ -384,7 +409,7 @@ function TopBar({ onMenuClick }: { onMenuClick: () => void }) {
             {notifOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
-                <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-surface-200 bg-white p-3 shadow-modal dark:border-surface-800 dark:bg-surface-900">
+                <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-2rem)] max-w-80 rounded-2xl border border-surface-200 bg-white p-3 shadow-modal dark:border-surface-800 dark:bg-surface-900 sm:w-80">
                   <div className="flex items-center justify-between border-b border-surface-100 pb-2 dark:border-surface-800">
                     <span className="text-xs font-semibold text-surface-900 dark:text-surface-50">
                       Notifications ({unreadCount} unread)
@@ -504,7 +529,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       <div className="lg:pl-[78px]">
         <TopBar onMenuClick={() => setSidebarOpen(true)} />
-        <main className="p-4 lg:p-6">
+        <main className="p-3 sm:p-4 lg:p-6">
           {children}
         </main>
       </div>

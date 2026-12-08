@@ -174,12 +174,12 @@ export function CollaborativePad({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <select
             value={language}
             onChange={(e) => handleLanguageChange(e.target.value)}
             aria-label="Collaborative pad mode"
-            className="h-8 rounded-lg border border-surface-200 bg-white px-2.5 text-xs font-medium text-surface-700 focus:border-primary-500 focus:outline-none dark:border-surface-700 dark:bg-surface-900 dark:text-surface-200"
+            className="h-8 w-full rounded-lg border border-surface-200 bg-white px-2.5 text-xs font-medium text-surface-700 focus:border-primary-500 focus:outline-none sm:w-auto dark:border-surface-700 dark:bg-surface-900 dark:text-surface-200"
           >
             {LANGUAGES.map((lang) => (
               <option key={lang.value} value={lang.value}>
@@ -214,7 +214,7 @@ export function CollaborativePad({
               ? 'Type shared session notes, agenda items, or key takeaways here...'
               : `Write ${language} code together with your peer...`
           }
-          className="w-full rounded-xl border border-surface-200 bg-surface-950 p-4 font-mono text-xs leading-relaxed text-surface-100 placeholder:text-surface-500 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-surface-700"
+          className="min-h-[190px] w-full rounded-xl border border-surface-200 bg-surface-950 p-3 font-mono text-xs leading-relaxed text-surface-100 placeholder:text-surface-500 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 sm:min-h-[240px] sm:p-4 dark:border-surface-700"
         />
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-surface-400">
           <span>{syncNotice || 'Ready to collaborate'}</span>

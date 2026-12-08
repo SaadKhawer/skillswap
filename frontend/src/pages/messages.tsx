@@ -308,7 +308,7 @@ export default function MessagesPage() {
       )}
 
       <Card className="overflow-hidden">
-        <div className="grid h-[calc(100vh-220px)] min-h-[480px] md:grid-cols-12">
+        <div className="grid h-[calc(100dvh-185px)] min-h-[400px] sm:h-[calc(100dvh-210px)] md:min-h-[480px] md:grid-cols-12">
           {/* Conversation Sidebar */}
           <div
             className={cn(
@@ -417,29 +417,29 @@ export default function MessagesPage() {
             ) : (
               <>
                 {/* Chat Header */}
-                <div className="flex items-center justify-between border-b border-surface-100 px-4 py-3 dark:border-surface-800">
-                  <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-2 border-b border-surface-100 px-3 py-3 sm:px-4 dark:border-surface-800">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <button
                       onClick={() => setActiveId(null)}
-                      className="rounded-lg p-1 text-surface-500 hover:bg-surface-100 md:hidden"
+                      className="rounded-lg p-1.5 text-surface-500 hover:bg-surface-100 md:hidden"
                       aria-label="Back to conversations"
                     >
                       <ArrowLeft className="h-4 w-4" />
                     </button>
-                    <div className="relative">
+                    <div className="relative shrink-0">
                       <Avatar src={activePartner?.profile?.avatar} alt={activePartnerName} size="sm" />
                       {isPartnerOnline && (
                         <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full border border-white bg-emerald-500" />
                       )}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <Link
                         to={`/app/matches/${activePartner?.id}`}
-                        className="text-sm font-semibold text-surface-900 hover:text-primary-600 dark:text-white"
+                        className="block truncate text-sm font-semibold text-surface-900 hover:text-primary-600 dark:text-white"
                       >
                         {activePartnerName}
                       </Link>
-                      <p className="text-[11px] text-surface-500 dark:text-surface-400">
+                      <p className="truncate text-[11px] text-surface-500 dark:text-surface-400">
                         {typingUserId
                           ? 'Typing...'
                           : isPartnerOnline
@@ -453,11 +453,11 @@ export default function MessagesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-xs text-surface-400 hover:text-red-600"
+                      className="shrink-0 text-xs text-surface-400 hover:text-red-600"
                       onClick={() => setReportOpen(true)}
                     >
                       <Flag className="h-3.5 w-3.5" />
-                      Report
+                      <span className="hidden sm:inline">Report</span>
                     </Button>
                   )}
                 </div>

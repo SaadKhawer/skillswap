@@ -134,7 +134,7 @@ export default function BrowsePage() {
               <Select
                 value={filters.sortBy}
                 onChange={(e) => updateFilter('sortBy', e.target.value)}
-                className="w-36"
+                className="flex-1 sm:w-36 sm:flex-none"
                 aria-label="Sort by"
               >
                 <option value="newest">Newest</option>

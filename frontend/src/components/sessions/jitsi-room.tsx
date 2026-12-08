@@ -195,7 +195,7 @@ export function JitsiRoomSection({
             title={`Jitsi Meet - ${cleanRoomName}`}
             src={jitsiEmbedUrl}
             allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
-            className={`w-full border-0 transition-all ${expanded ? 'h-[660px]' : 'h-[480px]'}`}
+            className={`w-full border-0 transition-all ${expanded ? 'h-[460px] sm:h-[660px]' : 'h-[340px] sm:h-[480px]'}`}
           />
         </div>
       )}

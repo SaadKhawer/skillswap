@@ -69,7 +69,7 @@ export function Navbar() {
       <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4">
         <header
           className={cn(
-            'pointer-events-auto flex items-center justify-between gap-4 rounded-full border border-surface-200/80 bg-white/80 px-4 py-2 backdrop-blur-xl transition-[transform,opacity,background-color,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-[#313131] dark:bg-[#181818]/80',
+            'pointer-events-auto flex w-full max-w-4xl items-center justify-between gap-4 rounded-full border border-surface-200/80 bg-white/80 px-4 py-2 backdrop-blur-xl transition-[transform,opacity,background-color,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:w-auto dark:border-[#313131] dark:bg-[#181818]/80',
             scrolled && 'shadow-elevated bg-white/90 dark:bg-[#181818]/90',
           )}
         >
