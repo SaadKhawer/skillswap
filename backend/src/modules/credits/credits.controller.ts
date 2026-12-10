@@ -24,6 +24,12 @@ export class CreditsController {
     const parsed = limit ? parseInt(limit, 10) : 10;
     return this.creditsService.getLeaderboard(Number.isNaN(parsed) ? 10 : parsed);
   }
+
+  @Get('activity')
+  @ApiOperation({ summary: 'Get learning streaks, XP tier, and 16-week contribution heatmap' })
+  getActivityMetrics(@CurrentUser('id') userId: string) {
+    return this.creditsService.getActivityMetrics(userId);
+  }
 }
 
 @ApiTags('Certificates')

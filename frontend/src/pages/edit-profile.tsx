@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, AlertCircle, CheckCircle2, Clock, Plus, Trash2 } from 'lucide-react';
 import {
   Button, Card, CardContent, CardHeader, CardTitle,
   Input, LoadingState, Textarea,
@@ -8,7 +8,11 @@ import {
 import { AvatarUpload } from '@/components/profile/avatar-upload';
 import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
-import type { User } from '@/types';
+import type { User, WeeklyAvailabilitySlot } from '@/types';
+
+const DAYS_OF_WEEK: WeeklyAvailabilitySlot['day'][] = [
+  'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN',
+];
 
 export default function EditProfilePage() {
   const navigate = useNavigate();
@@ -20,6 +24,12 @@ export default function EditProfilePage() {
   const [success, setSuccess] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>();
+  const [availability, setAvailability] = useState<WeeklyAvailabilitySlot[]>([]);
+  const [newSlot, setNewSlot] = useState<WeeklyAvailabilitySlot>({
+    day: 'MON',
+    startTime: '17:00',
+    endTime: '19:00',
+  });
 
   const [form, setForm] = useState({
     firstName: '',
@@ -44,6 +54,7 @@ export default function EditProfilePage() {
         const p = data.profile;
         if (p) {
           setAvatarUrl(p.avatar);
+          setAvailability(Array.isArray(p.weeklyAvailability) ? p.weeklyAvailability : []);
           setForm({
             firstName: p.firstName || '',
             lastName: p.lastName || '',
@@ -118,6 +129,7 @@ export default function EditProfilePage() {
         linkedin: form.linkedin.trim(),
         github: form.github.trim(),
         timezone: form.timezone.trim() || 'UTC',
+        weeklyAvailability: availability,
       });
       await refreshUser();
       setSuccess('Profile updated successfully');
@@ -253,6 +265,94 @@ export default function EditProfilePage() {
                 value={form.timezone}
                 onChange={(e) => update('timezone', e.target.value)}
               />
+            </div>
+
+            <div className="border-t border-surface-100 pt-4">
+              <div className="mb-3">
+                <h4 className="flex items-center gap-1.5 text-sm font-medium text-surface-900">
+                  <Clock className="h-4 w-4 text-primary-600" />
+                  Weekly Free Availability Slots
+                </h4>
+                <p className="mt-0.5 text-xs text-surface-500">
+                  Help exchange partners pick conflict-free session times that match your schedule.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-surface-600">Day</label>
+                  <select
+                    value={newSlot.day}
+                    onChange={(e) =>
+                      setNewSlot((prev) => ({
+                        ...prev,
+                        day: e.target.value as WeeklyAvailabilitySlot['day'],
+                      }))
+                    }
+                    className="h-9 rounded-lg border border-surface-200 bg-white px-2.5 text-xs font-medium text-surface-800"
+                  >
+                    {DAYS_OF_WEEK.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-surface-600">From</label>
+                  <input
+                    type="time"
+                    value={newSlot.startTime}
+                    onChange={(e) => setNewSlot((p) => ({ ...p, startTime: e.target.value }))}
+                    className="h-9 rounded-lg border border-surface-200 bg-white px-2.5 text-xs text-surface-800"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-surface-600">To</label>
+                  <input
+                    type="time"
+                    value={newSlot.endTime}
+                    onChange={(e) => setNewSlot((p) => ({ ...p, endTime: e.target.value }))}
+                    className="h-9 rounded-lg border border-surface-200 bg-white px-2.5 text-xs text-surface-800"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (newSlot.startTime >= newSlot.endTime) {
+                      setError('Availability end time must be after start time.');
+                      return;
+                    }
+                    setAvailability((prev) => [...prev, newSlot]);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Slot
+                </Button>
+              </div>
+
+              {availability.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {availability.map((slot, idx) => (
+                    <span
+                      key={`${slot.day}-${idx}`}
+                      className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-medium text-primary-800"
+                    >
+                      {slot.day} {slot.startTime}–{slot.endTime}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAvailability((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        aria-label="Remove slot"
+                        className="text-primary-600 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="border-t border-surface-100 pt-4">

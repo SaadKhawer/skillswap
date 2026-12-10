@@ -2,10 +2,18 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   User as UserIcon, Mail, Lock, Eye, EyeOff, AlertCircle,
-  GraduationCap, ArrowLeft,
+  GraduationCap, ArrowLeft, CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
+import {
+  evaluatePasswordStrength,
+  validateEmailValue,
+  validateLoginPasswordValue,
+  validateNameValue,
+  validateSemesterValue,
+} from '@/lib/validation';
+import { PasswordStrengthMeter } from './password-strength-meter';
 
 interface AuthSplitCardProps {
   initialMode?: 'login' | 'register';
@@ -107,15 +115,44 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
   const [showLoginPwd, setShowLoginPwd] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginFieldErrors, setLoginFieldErrors] = useState<Record<string, string>>({});
+  const [loginTouched, setLoginTouched] = useState<{ email?: boolean; password?: boolean }>({});
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  const validateLoginField = (field: 'email' | 'password', value: string) =>
+    field === 'email' ? validateEmailValue(value) : validateLoginPasswordValue(value);
+
+  const handleLoginChange = (field: 'email' | 'password', value: string) => {
+    if (field === 'email') setLoginEmail(value);
+    else setLoginPassword(value);
+
+    setLoginError('');
+    if (value.length > 0 || loginTouched[field]) {
+      setLoginTouched((prev) => ({ ...prev, [field]: true }));
+      setLoginFieldErrors((prev) => ({
+        ...prev,
+        [field]: validateLoginField(field, value),
+      }));
+    }
+  };
+
+  const handleLoginBlur = (field: 'email' | 'password') => {
+    const value = field === 'email' ? loginEmail : loginPassword;
+    setLoginTouched((prev) => ({ ...prev, [field]: true }));
+    setLoginFieldErrors((prev) => ({
+      ...prev,
+      [field]: validateLoginField(field, value),
+    }));
+  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
+    setLoginTouched({ email: true, password: true });
     const errs: Record<string, string> = {};
-    if (!loginEmail.trim()) errs.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) errs.email = 'Enter a valid email';
-    if (!loginPassword) errs.password = 'Password is required';
+    const emailErr = validateEmailValue(loginEmail);
+    const pwdErr = validateLoginPasswordValue(loginPassword);
+    if (emailErr) errs.email = emailErr;
+    if (pwdErr) errs.password = pwdErr;
     setLoginFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -143,30 +180,65 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
   const [showRegPwd, setShowRegPwd] = useState(false);
   const [registerError, setRegisterError] = useState('');
   const [regFieldErrors, setRegFieldErrors] = useState<Record<string, string>>({});
+  const [regTouched, setRegTouched] = useState<Record<string, boolean>>({});
   const [isRegistering, setIsRegistering] = useState(false);
+
+  const validateRegisterField = (field: string, value: string): string => {
+    switch (field) {
+      case 'firstName':
+        return validateNameValue(value, 'First name');
+      case 'lastName':
+        return validateNameValue(value, 'Last name');
+      case 'email':
+        return validateEmailValue(value);
+      case 'password': {
+        const evalResult = evaluatePasswordStrength(value);
+        if (!value) return 'Password is required';
+        return evalResult.isStrong ? '' : evalResult.missingWarning;
+      }
+      case 'semester':
+        return validateSemesterValue(value);
+      default:
+        return '';
+    }
+  };
 
   const updateReg = (field: string, value: string) => {
     setRegForm((prev) => ({ ...prev, [field]: value }));
-    setRegFieldErrors((prev) => ({ ...prev, [field]: '' }));
     setRegisterError('');
+    if (value.length > 0 || regTouched[field]) {
+      setRegTouched((prev) => ({ ...prev, [field]: true }));
+      setRegFieldErrors((prev) => ({
+        ...prev,
+        [field]: validateRegisterField(field, value),
+      }));
+    }
+  };
+
+  const handleRegBlur = (field: string) => {
+    const value = regForm[field as keyof typeof regForm] ?? '';
+    setRegTouched((prev) => ({ ...prev, [field]: true }));
+    setRegFieldErrors((prev) => ({
+      ...prev,
+      [field]: validateRegisterField(field, value),
+    }));
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRegisterError('');
+    setRegTouched({
+      firstName: true,
+      lastName: true,
+      email: true,
+      password: true,
+      semester: true,
+    });
     const errs: Record<string, string> = {};
-    if (!regForm.firstName.trim()) errs.firstName = 'First name is required';
-    if (!regForm.lastName.trim()) errs.lastName = 'Last name is required';
-    if (!regForm.email.trim()) errs.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regForm.email)) errs.email = 'Enter a valid email';
-    if (!regForm.password) errs.password = 'Password is required';
-    else if (regForm.password.length < 8) errs.password = 'Must be at least 8 characters';
-    if (
-      regForm.semester &&
-      (parseInt(regForm.semester, 10) < 1 || parseInt(regForm.semester, 10) > 12)
-    ) {
-      errs.semester = 'Semester must be 1–12';
-    }
+    (['firstName', 'lastName', 'email', 'password', 'semester'] as const).forEach((field) => {
+      const err = validateRegisterField(field, regForm[field]);
+      if (err) errs[field] = err;
+    });
     setRegFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -190,7 +262,15 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
   };
 
   const inputBase =
-    'h-11 w-full rounded-[10px] border-0 bg-[#F3F4F6] pl-10 pr-4 text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30 transition-all';
+    'h-11 w-full rounded-[10px] border border-transparent bg-[#F3F4F6] pl-10 pr-4 text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30 transition-all';
+
+  const getValidationRingClass = (touched?: boolean, err?: string, val?: string) => {
+    if (touched && err) return 'border-red-400 bg-red-50/40 focus:ring-red-400/30';
+    if (touched && !err && val && val.trim().length > 0) {
+      return 'border-emerald-400 focus:ring-emerald-400/30';
+    }
+    return '';
+  };
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#EEF0FF] to-[#D9DDFF] p-4 sm:p-6">
@@ -255,7 +335,11 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                       placeholder="First name"
                       value={regForm.firstName}
                       onChange={(e) => updateReg('firstName', e.target.value)}
-                      className={inputBase}
+                      onBlur={() => handleRegBlur('firstName')}
+                      className={cn(
+                        inputBase,
+                        getValidationRingClass(regTouched.firstName, regFieldErrors.firstName, regForm.firstName),
+                      )}
                     />
                   </div>
                   {regFieldErrors.firstName && (
@@ -273,7 +357,11 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                       placeholder="Last name"
                       value={regForm.lastName}
                       onChange={(e) => updateReg('lastName', e.target.value)}
-                      className={inputBase}
+                      onBlur={() => handleRegBlur('lastName')}
+                      className={cn(
+                        inputBase,
+                        getValidationRingClass(regTouched.lastName, regFieldErrors.lastName, regForm.lastName),
+                      )}
                     />
                   </div>
                   {regFieldErrors.lastName && (
@@ -293,8 +381,16 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     autoComplete="email"
                     value={regForm.email}
                     onChange={(e) => updateReg('email', e.target.value)}
-                    className={inputBase}
+                    onBlur={() => handleRegBlur('email')}
+                    className={cn(
+                      inputBase,
+                      'pr-9',
+                      getValidationRingClass(regTouched.email, regFieldErrors.email, regForm.email),
+                    )}
                   />
+                  {regTouched.email && !regFieldErrors.email && regForm.email.trim() && (
+                    <CheckCircle2 className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-600" />
+                  )}
                 </div>
                 {regFieldErrors.email && (
                   <p className="mt-1 text-[11px] text-red-600">{regFieldErrors.email}</p>
@@ -308,11 +404,16 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                   <input
                     id="reg-password"
                     type={showRegPwd ? 'text' : 'password'}
-                    placeholder="Password (min. 8 characters)"
+                    placeholder="Strong password (8+ chars, A-Z, 0-9, !@#)"
                     autoComplete="new-password"
                     value={regForm.password}
                     onChange={(e) => updateReg('password', e.target.value)}
-                    className={cn(inputBase, 'pr-10')}
+                    onBlur={() => handleRegBlur('password')}
+                    className={cn(
+                      inputBase,
+                      'pr-10',
+                      getValidationRingClass(regTouched.password, regFieldErrors.password, regForm.password),
+                    )}
                   />
                   <button
                     type="button"
@@ -323,8 +424,14 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     {showRegPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                {regFieldErrors.password && (
+                {!regForm.password && regFieldErrors.password && (
                   <p className="mt-1 text-[11px] text-red-600">{regFieldErrors.password}</p>
+                )}
+                {(regTouched.password || regForm.password.length > 0) && (
+                  <PasswordStrengthMeter
+                    password={regForm.password}
+                    alwaysShowChecklist={Boolean(regTouched.password)}
+                  />
                 )}
               </div>
 
@@ -364,7 +471,12 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     placeholder="Sem"
                     value={regForm.semester}
                     onChange={(e) => updateReg('semester', e.target.value)}
-                    className={cn(inputBase, 'h-10 pl-3 text-xs')}
+                    onBlur={() => handleRegBlur('semester')}
+                    className={cn(
+                      inputBase,
+                      'h-10 pl-3 text-xs',
+                      getValidationRingClass(regTouched.semester, regFieldErrors.semester, regForm.semester),
+                    )}
                   />
                 </div>
               </div>
@@ -413,13 +525,17 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     placeholder="Email address"
                     autoComplete="email"
                     value={loginEmail}
-                    onChange={(e) => {
-                      setLoginEmail(e.target.value);
-                      setLoginFieldErrors((p) => ({ ...p, email: '' }));
-                      setLoginError('');
-                    }}
-                    className={inputBase}
+                    onChange={(e) => handleLoginChange('email', e.target.value)}
+                    onBlur={() => handleLoginBlur('email')}
+                    className={cn(
+                      inputBase,
+                      'pr-9',
+                      getValidationRingClass(loginTouched.email, loginFieldErrors.email, loginEmail),
+                    )}
                   />
+                  {loginTouched.email && !loginFieldErrors.email && loginEmail.trim() && (
+                    <CheckCircle2 className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-600" />
+                  )}
                 </div>
                 {loginFieldErrors.email && (
                   <p className="mt-1 text-[11px] text-red-600">{loginFieldErrors.email}</p>
@@ -436,12 +552,13 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                     placeholder="Password"
                     autoComplete="current-password"
                     value={loginPassword}
-                    onChange={(e) => {
-                      setLoginPassword(e.target.value);
-                      setLoginFieldErrors((p) => ({ ...p, password: '' }));
-                      setLoginError('');
-                    }}
-                    className={cn(inputBase, 'pr-10')}
+                    onChange={(e) => handleLoginChange('password', e.target.value)}
+                    onBlur={() => handleLoginBlur('password')}
+                    className={cn(
+                      inputBase,
+                      'pr-10',
+                      getValidationRingClass(loginTouched.password, loginFieldErrors.password, loginPassword),
+                    )}
                   />
                   <button
                     type="button"

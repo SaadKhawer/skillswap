@@ -180,6 +180,10 @@ model User {
   badges             UserBadge[]
   certificates       Certificate[]
 
+  // Study Vault & AI Copilot
+  sessionResources SessionResource[]
+  copilotMessages  CopilotMessage[]
+
   @@index([email])
   @@index([status])
   @@index([lastActiveAt])
@@ -198,8 +202,9 @@ model Profile {
   location   String?
   website    String?
   linkedin   String?
-  github     String?
-  timezone   String  @default("UTC")
+  github             String?
+  timezone           String  @default("UTC")
+  weeklyAvailability Json?   @map("weekly_availability")
 
   userId String @unique @map("user_id")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -413,6 +418,7 @@ model Session {
   collaborativeNotes String?   @map("collaborative_notes")
   notesLanguage      String    @default("markdown") @map("notes_language")
   notesUpdatedAt     DateTime? @map("notes_updated_at")
+  whiteboardData     Json?     @map("whiteboard_data")
 
   teacherId String @map("teacher_id")
   teacher   User   @relation("SessionTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
@@ -428,6 +434,7 @@ model Session {
 
   reviews    Review[]
   studyGuide SessionStudyGuide?
+  resources  SessionResource[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -674,4 +681,38 @@ model Certificate {
   @@index([userId])
   @@index([verificationCode])
   @@map("certificates")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SESSION STUDY VAULT & AI COPILOT
+// ═══════════════════════════════════════════════════════════════
+
+model SessionResource {
+  id         String  @id @default(uuid())
+  sessionId  String  @map("session_id")
+  session    Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  uploaderId String  @map("uploader_id")
+  uploader   User    @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  title      String
+  type       String  @default("LINK")
+  url        String
+  fileName   String? @map("file_name")
+  fileSize   Int?    @map("file_size")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([sessionId, createdAt])
+  @@map("session_resources")
+}
+
+model CopilotMessage {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("copilot_messages")
 }

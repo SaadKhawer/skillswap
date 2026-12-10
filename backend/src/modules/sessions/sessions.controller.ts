@@ -1,16 +1,27 @@
 import {
-  Controller, Get, Post, Patch, Param, Body, Query, UseGuards,
+  BadRequestException, Body, Controller, Delete, Get, Header, MaxFileSizeValidator,
+  Param, ParseFilePipe, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import { mkdirSync } from 'fs';
+import { diskStorage } from 'multer';
+import { extname, join } from 'path';
+import { v4 as uuid } from 'uuid';
 import { SessionsService } from './sessions.service';
 import {
+  AddSessionResourceLinkDto,
   CreateSessionDto,
   QuerySessionsDto,
   RescheduleSessionDto,
   UpdateSessionNotesDto,
+  UpdateWhiteboardDto,
 } from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+
+const RESOURCE_UPLOAD_DIR = join(process.cwd(), 'uploads', 'resources');
+const ALLOWED_RESOURCE_EXT = /\.(pdf|png|jpg|jpeg|webp|txt|md|zip|json|csv|doc|docx|ppt|pptx)$/i;
 
 @ApiTags('Sessions')
 @Controller('sessions')
@@ -73,6 +84,84 @@ export class SessionsController {
     @Body() dto: UpdateSessionNotesDto,
   ) {
     return this.sessionsService.updateCollaborativeNotes(userId, id, dto);
+  }
+
+  @Patch(':id/whiteboard')
+  @ApiOperation({ summary: 'Save collaborative whiteboard strokes for a session' })
+  updateWhiteboard(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateWhiteboardDto,
+  ) {
+    return this.sessionsService.updateWhiteboard(userId, id, dto.strokes);
+  }
+
+  @Get(':id/calendar.ics')
+  @Header('Content-Type', 'text/calendar; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="skillswap-session.ics"')
+  @ApiOperation({ summary: 'Download .ics calendar invite for a session' })
+  downloadCalendarIcs(@CurrentUser('id') userId: string, @Param('id') id: string) {
+    return this.sessionsService.buildCalendarIcs(userId, id);
+  }
+
+  @Post(':id/resources/link')
+  @ApiOperation({ summary: 'Attach a study link to a session vault' })
+  addResourceLink(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: AddSessionResourceLinkDto,
+  ) {
+    return this.sessionsService.addResourceLink(userId, id, dto);
+  }
+
+  @Post(':id/resources/file')
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload a study file (PDF, slides, image, code archive) to session vault' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          mkdirSync(RESOURCE_UPLOAD_DIR, { recursive: true });
+          cb(null, RESOURCE_UPLOAD_DIR);
+        },
+        filename: (_req, file, cb) => {
+          cb(null, `${uuid()}${extname(file.originalname)}`);
+        },
+      }),
+      limits: { fileSize: 10 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!ALLOWED_RESOURCE_EXT.test(file.originalname)) {
+          return cb(
+            new BadRequestException('Allowed formats: PDF, images, TXT, MD, ZIP, CSV, DOC, PPT'),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  addResourceFile(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body('title') title: string,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 })],
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    return this.sessionsService.addResourceFile(userId, id, title, file);
+  }
+
+  @Delete(':id/resources/:resourceId')
+  @ApiOperation({ summary: 'Remove a resource from session vault' })
+  deleteResource(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Param('resourceId') resourceId: string,
+  ) {
+    return this.sessionsService.deleteResource(userId, id, resourceId);
   }
 }
 

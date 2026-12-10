@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Post, Patch, Param, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Patch, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AiService } from './ai.service';
 import { SubmitStudyQuizDto } from './dto/submit-study-quiz.dto';
+import { AskCopilotDto } from './dto/ask-copilot.dto';
 
 @ApiTags('AI Suggestions')
 @Controller('ai')
@@ -56,5 +57,23 @@ export class AiController {
     @Body() dto: SubmitStudyQuizDto,
   ) {
     return this.aiService.submitSessionQuiz(userId, sessionId, dto.answers);
+  }
+
+  @Get('copilot')
+  @ApiOperation({ summary: 'Get AI Study & Career Copilot chat history' })
+  getCopilotHistory(@CurrentUser('id') userId: string) {
+    return this.aiService.getCopilotHistory(userId);
+  }
+
+  @Post('copilot/ask')
+  @ApiOperation({ summary: 'Ask the AI Study & Career Copilot a question' })
+  askCopilot(@CurrentUser('id') userId: string, @Body() dto: AskCopilotDto) {
+    return this.aiService.askCopilot(userId, dto.message);
+  }
+
+  @Delete('copilot')
+  @ApiOperation({ summary: 'Clear AI Copilot conversation history' })
+  clearCopilotHistory(@CurrentUser('id') userId: string) {
+    return this.aiService.clearCopilotHistory(userId);
   }
 }

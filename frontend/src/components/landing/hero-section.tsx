@@ -20,9 +20,9 @@ export function HeroSection() {
         <div className="absolute -left-24 -top-24 h-[500px] w-[500px] rounded-full bg-[#6C5CE7]/15 blur-[100px]" />
         <div className="absolute -bottom-24 -right-24 h-[500px] w-[500px] rounded-full bg-[#6C5CE7]/15 blur-[100px]" />
 
-        {/* Softly blurred 3-photo collage (hidden below 768px for clean mobile performance) */}
-        <div className="hidden md:block absolute inset-0 opacity-65 blur-[4px] saturate-[1.1]">
-          <div className="absolute left-[3%] top-6 h-[280px] w-[400px] -rotate-[4deg] overflow-hidden rounded-3xl border border-white/50 shadow-card dark:border-white/10">
+        {/* Lightly softened 3-photo collage (hidden below 768px for clean mobile performance) */}
+        <div className="hidden md:block absolute inset-0 opacity-75 blur-[1px] saturate-[1.08]">
+          <div className="absolute left-[3%] top-6 h-[280px] w-[400px] -rotate-[4deg] overflow-hidden rounded-3xl border border-white/70 shadow-elevated dark:border-white/15">
             <img
               src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=70"
               alt=""
@@ -31,7 +31,7 @@ export function HeroSection() {
             />
           </div>
 
-          <div className="absolute right-[3%] top-4 h-[260px] w-[380px] rotate-[3deg] overflow-hidden rounded-3xl border border-white/50 shadow-card dark:border-white/10">
+          <div className="absolute right-[3%] top-4 h-[260px] w-[380px] rotate-[3deg] overflow-hidden rounded-3xl border border-white/70 shadow-elevated dark:border-white/15">
             <img
               src="https://images.unsplash.com/photo-1587620962725-abab7fe55159?auto=format&fit=crop&w=800&q=70"
               alt=""
@@ -40,7 +40,7 @@ export function HeroSection() {
             />
           </div>
 
-          <div className="absolute bottom-4 left-1/2 h-[240px] w-[min(86vw,820px)] -translate-x-1/2 rotate-[1deg] overflow-hidden rounded-3xl border border-white/50 shadow-card dark:border-white/10">
+          <div className="absolute bottom-4 left-1/2 h-[240px] w-[min(86vw,820px)] -translate-x-1/2 rotate-[1deg] overflow-hidden rounded-3xl border border-white/70 shadow-elevated dark:border-white/15">
             <img
               src="https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=800&q=70"
               alt=""
@@ -50,12 +50,12 @@ export function HeroSection() {
           </div>
         </div>
 
-        {/* Gradient overlay keeping photos visible while fading cleanly at bottom edge */}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(238,240,255,0.45)_0%,rgba(238,240,255,0.62)_55%,rgba(238,240,255,0.92)_88%,#EEF0FF_100%)] dark:bg-[linear-gradient(180deg,rgba(0,0,0,0.55)_0%,rgba(0,0,0,0.72)_60%,#000000_100%)]" />
+        {/* Light gradient overlay keeping photos clearly visible while fading smoothly at bottom edge */}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(238,240,255,0.28)_0%,rgba(238,240,255,0.45)_55%,rgba(238,240,255,0.88)_90%,#EEF0FF_100%)] dark:bg-[linear-gradient(180deg,rgba(0,0,0,0.40)_0%,rgba(0,0,0,0.58)_60%,rgba(0,0,0,0.92)_90%,#000000_100%)]" />
 
-        {/* Soft radial scrims behind foreground copy and workspace card for crisp readability */}
-        <div className="hidden md:block absolute left-[6%] top-1/2 h-[420px] w-[640px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(238,240,255,0.86)_0%,rgba(238,240,255,0.55)_48%,transparent_75%)] dark:bg-[radial-gradient(circle,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.5)_50%,transparent_75%)]" />
-        <div className="hidden lg:block absolute right-[2%] top-1/2 h-[440px] w-[480px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.72)_0%,rgba(238,240,255,0.4)_45%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.45)_50%,transparent_75%)]" />
+        {/* Focused radial scrim behind foreground copy so text stays sharp without hiding the collage */}
+        <div className="hidden md:block absolute left-[5%] top-1/2 h-[400px] w-[580px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(238,240,255,0.86)_0%,rgba(238,240,255,0.55)_45%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,0,0,0.82)_0%,rgba(0,0,0,0.48)_48%,transparent_74%)]" />
+        <div className="hidden lg:block absolute right-[2%] top-1/2 h-[420px] w-[460px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.45)_0%,rgba(238,240,255,0.2)_45%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(0,0,0,0.65)_0%,rgba(0,0,0,0.35)_50%,transparent_75%)]" />
       </div>
 
       <div className="container-narrow relative z-[1]">

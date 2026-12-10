@@ -25,6 +25,7 @@ const PUBLIC_USER_SELECT = {
       department: true,
       semester: true,
       location: true,
+      weeklyAvailability: true,
     },
   },
 };

@@ -648,4 +648,147 @@ Provide exactly 5 quizQuestions with 4 options each and correctIndex between 0 a
       ],
     };
   }
+
+  async getCopilotHistory(userId: string) {
+    const messages = await this.prisma.copilotMessage.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+      take: 40,
+    });
+    return {
+      messages,
+      configured: this.genAI !== null,
+    };
+  }
+
+  async clearCopilotHistory(userId: string) {
+    await this.prisma.copilotMessage.deleteMany({ where: { userId } });
+    return { cleared: true };
+  }
+
+  async askCopilot(userId: string, rawMessage: string) {
+    const message = rawMessage.trim();
+    if (!message) {
+      throw new BadRequestException('Please enter a message for the AI Copilot');
+    }
+
+    const [student, activePeers, recentHistory] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          skillCredits: true,
+          profile: {
+            select: { firstName: true, lastName: true, university: true, department: true },
+          },
+          userSkills: { include: { skill: true } },
+          learningGoals: { include: { skill: true } },
+        },
+      }),
+      this.prisma.userSkill.findMany({
+        where: {
+          userId: { not: userId },
+          user: { status: 'ACTIVE' },
+        },
+        include: {
+          skill: true,
+          user: {
+            select: {
+              id: true,
+              profile: { select: { firstName: true, lastName: true, university: true } },
+            },
+          },
+        },
+        take: 15,
+      }),
+      this.prisma.copilotMessage.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 6,
+      }),
+    ]);
+
+    const teaches = student?.userSkills.map((s) => s.skill.name) ?? [];
+    const goals = student?.learningGoals.map((g) => g.skill.name) ?? [];
+    const peerDirectory = activePeers
+      .map((p) => {
+        const name = p.user.profile
+          ? `${p.user.profile.firstName} ${p.user.profile.lastName}`.trim()
+          : 'Peer';
+        return `${name} teaches ${p.skill.name} (${p.level})`;
+      })
+      .slice(0, 10);
+
+    let replyText = '';
+    if (this.genAI) {
+      try {
+        const historyBlock = [...recentHistory]
+          .reverse()
+          .map((m) => `${m.role === 'USER' ? 'Student' : 'Copilot'}: ${m.content}`)
+          .join('\n');
+
+        const prompt = `You are SkillSwap AI Study & Career Copilot for university students.
+Be practical, encouraging, and concise (under 180 words, clean bullet points allowed, no hype filler).
+
+Student Context:
+- Name: ${student?.profile?.firstName || 'Student'} (${student?.profile?.university || 'University'} ${student?.profile?.department || ''})
+- Skill Credits Balance: ${student?.skillCredits ?? 3}
+- Skills they teach: ${teaches.join(', ') || 'None added yet'}
+- Learning goals: ${goals.join(', ') || 'None added yet'}
+- Available campus peer tutors on SkillSwap: ${peerDirectory.join(' | ') || 'No peers listed yet'}
+
+Recent conversation:
+${historyBlock || 'None'}
+
+Student question:
+${message}`;
+
+        replyText = await this.runGeminiPrompt(prompt);
+      } catch (err) {
+        this.logger.warn(`Copilot Gemini fallback triggered: ${(err as Error).message}`);
+      }
+    }
+
+    if (!replyText) {
+      const matchedTutors = activePeers
+        .filter((p) =>
+          goals.some((g) => p.skill.name.toLowerCase().includes(g.toLowerCase())) ||
+          message.toLowerCase().includes(p.skill.name.toLowerCase()),
+        )
+        .slice(0, 3)
+        .map((p) => {
+          const name = p.user.profile
+            ? `${p.user.profile.firstName} ${p.user.profile.lastName}`.trim()
+            : 'Peer';
+          return `${name} (${p.skill.name})`;
+        });
+
+      replyText = [
+        `Here is a quick plan based on your SkillSwap profile (${student?.skillCredits ?? 3} credits available):`,
+        goals.length > 0
+          ? `• Focus goal(s): ${goals.join(', ')}. Schedule a 45–60 min peer swap and use the Live Collaborative Whiteboard & Code Pad.`
+          : '• Add a Learning Goal first so Smart Matches can pair you with the right campus tutor.',
+        matchedTutors.length > 0
+          ? `• Campus peers currently teaching relevant skills: ${matchedTutors.join(', ')}.`
+          : '• Visit Find Students or Smart Matches to browse available peer tutors.',
+        '• Tip: Teaching one session earns +1 Skill Credit and unlocks your Verified Mentor Certificate.',
+      ].join('\n');
+    }
+
+    const [userMsg, assistantMsg] = await this.prisma.executeInTransaction(async (tx) => {
+      const u = await tx.copilotMessage.create({
+        data: { userId, role: 'USER', content: message },
+      });
+      const a = await tx.copilotMessage.create({
+        data: { userId, role: 'ASSISTANT', content: replyText },
+      });
+      return [u, a];
+    });
+
+    return {
+      userMessage: userMsg,
+      assistantMessage: assistantMsg,
+      configured: this.genAI !== null,
+    };
+  }
 }

@@ -12,6 +12,7 @@ import {
 import { LearningActivityChart } from '@/components/dashboard/learning-activity-chart';
 import { ProgressRing } from '@/components/dashboard/progress-ring';
 import { CreditsBadgesCard } from '@/components/dashboard/credits-badges-card';
+import { ActivityHeatmapCard } from '@/components/dashboard/activity-heatmap-card';
 import { AiSuggestionsCard } from '@/components/ai/ai-suggestions';
 import { SendRequestDialog } from '@/components/exchange/send-request-dialog';
 import { api } from '@/lib/api';
@@ -830,8 +831,10 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ═══════════════ ROW 4: Skill Credits & Badges + AI Suggestions ═══════════════ */}
+      {/* ═══════════════ ROW 4: Skill Credits, Streak Heatmap & AI Suggestions ═══════════════ */}
       <CreditsBadgesCard />
+
+      <ActivityHeatmapCard />
 
       <AiSuggestionsCard />
 

@@ -1,5 +1,9 @@
-import { IsEmail, IsString, MinLength, MaxLength, IsOptional, IsInt, Min, Max } from 'class-validator';
+import { IsEmail, IsString, MinLength, MaxLength, IsOptional, IsInt, Min, Max, Matches } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
+export const STRONG_PASSWORD_MESSAGE =
+  'Password is too weak. Include at least 8 characters, an uppercase letter, lowercase letter, number, and special character.';
 
 export class RegisterDto {
   @ApiProperty({ example: 'jane.doe@university.edu' })
@@ -10,6 +14,7 @@ export class RegisterDto {
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters' })
   @MaxLength(72, { message: 'Password must not exceed 72 characters' })
+  @Matches(STRONG_PASSWORD_REGEX, { message: STRONG_PASSWORD_MESSAGE })
   password: string;
 
   @ApiProperty({ example: 'Jane' })

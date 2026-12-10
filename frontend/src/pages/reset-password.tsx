@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Repeat2, ArrowLeft, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
+import { PasswordStrengthMeter } from '@/components/auth/password-strength-meter';
 import { api } from '@/lib/api';
+import { evaluatePasswordStrength } from '@/lib/validation';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -17,8 +19,9 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters');
+    const strength = evaluatePasswordStrength(newPassword);
+    if (!strength.isStrong) {
+      setError(strength.missingWarning || 'Please choose a stronger password.');
       return;
     }
 
@@ -89,9 +92,12 @@ export default function ResetPasswordPage() {
             )}
 
             <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-              <Input label="New password" type="password" placeholder="••••••••"
-                value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                hint="Must be at least 8 characters" autoComplete="new-password" />
+              <div>
+                <Input label="New password" type="password" placeholder="••••••••"
+                  value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password" />
+                <PasswordStrengthMeter password={newPassword} />
+              </div>
               <Input label="Confirm password" type="password" placeholder="••••••••"
                 value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
                 error={confirmPassword && newPassword !== confirmPassword ? 'Passwords do not match' : undefined}

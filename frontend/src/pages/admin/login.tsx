@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/use-auth';
+import { validateEmailValue, validateLoginPasswordValue } from '@/lib/validation';
 import type { AuthResponse } from '@/types';
 
 export default function AdminLoginPage() {
@@ -13,13 +14,16 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!email.trim() || !password) {
-      setError('Email and password are required');
+    const emailErr = validateEmailValue(email);
+    const pwdErr = validateLoginPasswordValue(password);
+    if (emailErr || pwdErr) {
+      setFieldErrors({ email: emailErr, password: pwdErr });
       return;
     }
 
@@ -88,37 +92,57 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
-              <input
-                type="email"
-                placeholder="Admin email address"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-              />
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+            <div>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
+                <input
+                  type="email"
+                  placeholder="Admin email address"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setEmail(val);
+                    setFieldErrors((p) => ({ ...p, email: val ? validateEmailValue(val) : '' }));
+                  }}
+                  onBlur={() => setFieldErrors((p) => ({ ...p, email: validateEmailValue(email) }))}
+                  className={inputClass}
+                />
+              </div>
+              {fieldErrors.email && (
+                <p className="mt-1 text-[11px] text-red-600">{fieldErrors.email}</p>
+              )}
             </div>
 
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
-              <input
-                type={showPwd ? 'text' : 'password'}
-                placeholder="Password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={`${inputClass} pr-10`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPwd((v) => !v)}
-                aria-label={showPwd ? 'Hide password' : 'Show password'}
-                className="absolute right-3 top-3 text-[#6B7280] hover:text-[#111827]"
-              >
-                {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+            <div>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
+                <input
+                  type={showPwd ? 'text' : 'password'}
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPassword(val);
+                    setFieldErrors((p) => ({ ...p, password: val ? validateLoginPasswordValue(val) : '' }));
+                  }}
+                  onBlur={() => setFieldErrors((p) => ({ ...p, password: validateLoginPasswordValue(password) }))}
+                  className={`${inputClass} pr-10`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((v) => !v)}
+                  aria-label={showPwd ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-3 text-[#6B7280] hover:text-[#111827]"
+                >
+                  {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p className="mt-1 text-[11px] text-red-600">{fieldErrors.password}</p>
+              )}
             </div>
 
             <button

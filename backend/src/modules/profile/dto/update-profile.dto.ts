@@ -1,5 +1,22 @@
-import { IsString, IsOptional, MaxLength, IsInt, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+
+export const ALLOWED_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
+
+export class WeeklySlotDto {
+  @IsString()
+  @IsIn(ALLOWED_DAYS)
+  day: (typeof ALLOWED_DAYS)[number];
+
+  @IsString()
+  @Matches(/^\d{2}:\d{2}$/, { message: 'Start time must be in HH:MM format' })
+  startTime: string;
+
+  @IsString()
+  @Matches(/^\d{2}:\d{2}$/, { message: 'End time must be in HH:MM format' })
+  endTime: string;
+}
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ example: 'Jane' })
@@ -68,5 +85,12 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(50)
   timezone?: string;
+
+  @ApiPropertyOptional({ type: [WeeklySlotDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WeeklySlotDto)
+  weeklyAvailability?: WeeklySlotDto[];
 }
 

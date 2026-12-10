@@ -24,10 +24,12 @@ describe('CreditsService', () => {
       },
       review: {
         count: jest.fn(),
+        findMany: jest.fn(),
         aggregate: jest.fn(),
       },
       sessionStudyGuide: {
         count: jest.fn(),
+        findMany: jest.fn(),
       },
       userBadge: {
         findMany: jest.fn(),
@@ -110,5 +112,22 @@ describe('CreditsService', () => {
     await expect(service.verifyCertificate('SS-2026-INVALID')).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('computes real XP, tier, streak, and 112-day heatmap from completed sessions and quizzes', async () => {
+    const today = new Date();
+    prisma.session.findMany.mockResolvedValueOnce([
+      { teacherId: 'u1', learnerId: 'u2', endedAt: today, scheduledAt: today },
+      { teacherId: 'u3', learnerId: 'u1', endedAt: today, scheduledAt: today },
+    ]);
+    prisma.review.findMany.mockResolvedValueOnce([{ createdAt: today }]);
+    prisma.sessionStudyGuide.findMany.mockResolvedValueOnce([{ completedAt: today, updatedAt: today }]);
+
+    const metrics = await service.getActivityMetrics('u1');
+    // 50 (taught) + 30 (learned) + 25 (quiz) + 15 (review) = 120 XP -> Apprentice Swapper
+    expect(metrics.xp).toBe(120);
+    expect(metrics.tier).toBe('Apprentice Swapper');
+    expect(metrics.heatmap).toHaveLength(112);
+    expect(metrics.currentStreakWeeks).toBe(1);
   });
 });

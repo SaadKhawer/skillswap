@@ -15,6 +15,7 @@ describe('SessionsService', () => {
       session: {
         create: jest.fn(),
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
       },
       user: { update: jest.fn() },
@@ -59,6 +60,33 @@ describe('SessionsService', () => {
     await expect(
       service.updateCollaborativeNotes('u3', 'sess-1', { collaborativeNotes: 'hack' }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('prevents double-booking when an overlapping active session already exists', async () => {
+    const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    prisma.exchangeRequest.findUnique.mockResolvedValue({
+      id: 'ex-1',
+      senderId: 'u1',
+      receiverId: 'u2',
+      offeredSkillId: 'skill-1',
+      requestedSkillId: 'skill-2',
+      status: ExchangeRequestStatus.ACCEPTED,
+      sender: { id: 'u1', email: 'u1@uni.edu', profile: { firstName: 'Ali', lastName: 'Khan' } },
+      receiver: { id: 'u2', email: 'u2@uni.edu', profile: { firstName: 'Sara', lastName: 'Ahmed' } },
+    });
+    prisma.session.findMany.mockResolvedValueOnce([
+      { id: 'existing-sess', scheduledAt: futureDate, duration: 60 },
+    ]);
+
+    await expect(
+      service.create('u1', {
+        exchangeRequestId: 'ex-1',
+        skillId: 'skill-2',
+        scheduledAt: new Date(futureDate.getTime() + 15 * 60 * 1000).toISOString(),
+        duration: 60,
+        mode: SessionMode.ONLINE,
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('auto-generates a Jitsi Meet link and room slug for online sessions when no custom link is given', async () => {

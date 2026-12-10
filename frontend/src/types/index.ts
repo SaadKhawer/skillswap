@@ -87,6 +87,12 @@ export interface User {
   };
 }
 
+export interface WeeklyAvailabilitySlot {
+  day: 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
+  startTime: string;
+  endTime: string;
+}
+
 export interface Profile {
   id: string;
   firstName: string;
@@ -101,6 +107,7 @@ export interface Profile {
   linkedin?: string;
   github?: string;
   timezone: string;
+  weeklyAvailability?: WeeklyAvailabilitySlot[] | null;
   userId: string;
   createdAt: string;
   updatedAt: string;
@@ -237,6 +244,7 @@ export interface Session {
   collaborativeNotes?: string | null;
   notesLanguage?: string;
   notesUpdatedAt?: string | null;
+  whiteboardData?: WhiteboardStroke[] | null;
   teacherId: string;
   learnerId: string;
   skillId: string;
@@ -247,6 +255,7 @@ export interface Session {
   exchangeRequest?: ExchangeRequest;
   reviews?: Review[];
   studyGuide?: SessionStudyGuide | null;
+  resources?: SessionResource[];
   createdAt: string;
   updatedAt: string;
 }
@@ -672,4 +681,45 @@ export interface CertificateVerificationResponse {
       department?: string | null;
     };
   };
+}
+
+// ═══════ Whiteboard, Study Vault, Heatmap & AI Copilot ═══════
+
+export interface WhiteboardStroke {
+  color: string;
+  width: number;
+  points: Array<{ x: number; y: number }>;
+}
+
+export interface SessionResource {
+  id: string;
+  sessionId: string;
+  uploaderId: string;
+  title: string;
+  type: 'FILE' | 'LINK';
+  url: string;
+  fileName?: string | null;
+  fileSize?: number | null;
+  uploader?: User;
+  createdAt: string;
+}
+
+export interface CopilotMessage {
+  id: string;
+  userId: string;
+  role: 'USER' | 'ASSISTANT';
+  content: string;
+  createdAt: string;
+}
+
+export interface ActivityMetricsResponse {
+  xp: number;
+  tier: string;
+  nextTierXp: number | null;
+  currentStreakWeeks: number;
+  longestStreakWeeks: number;
+  totalActivities: number;
+  taughtCount: number;
+  learnedCount: number;
+  heatmap: Array<{ date: string; count: number }>;
 }

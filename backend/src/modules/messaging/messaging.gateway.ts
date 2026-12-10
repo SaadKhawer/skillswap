@@ -301,5 +301,60 @@ export class MessagingGateway
 
     return { ok: true, notesUpdatedAt: updated.notesUpdatedAt };
   }
+
+  private async findAuthorizedSession(userId: string, sessionId: string) {
+    const session = await this.prisma.session.findUnique({
+      where: { id: sessionId },
+      select: { id: true, teacherId: true, learnerId: true, whiteboardData: true },
+    });
+    if (!session || (session.teacherId !== userId && session.learnerId !== userId)) {
+      return null;
+    }
+    return session;
+  }
+
+  @SubscribeMessage('whiteboard:join')
+  async handleJoinWhiteboard(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { sessionId: string },
+  ) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId || !data?.sessionId) return { ok: false };
+
+    const session = await this.findAuthorizedSession(userId, data.sessionId);
+    if (!session) return { ok: false, error: 'Forbidden' };
+
+    client.join(`whiteboard:${data.sessionId}`);
+    return {
+      ok: true,
+      strokes: Array.isArray(session.whiteboardData) ? session.whiteboardData : [],
+    };
+  }
+
+  @SubscribeMessage('whiteboard:sync')
+  async handleWhiteboardSync(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { sessionId: string; strokes: Array<Record<string, any>> },
+  ) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId || !data?.sessionId || !Array.isArray(data.strokes)) return { ok: false };
+
+    const session = await this.findAuthorizedSession(userId, data.sessionId);
+    if (!session) return { ok: false, error: 'Forbidden' };
+
+    const trimmed = data.strokes.slice(0, 2000);
+    await this.prisma.session.update({
+      where: { id: session.id },
+      data: { whiteboardData: trimmed as any },
+    });
+
+    client.to(`whiteboard:${data.sessionId}`).emit('whiteboard:updated', {
+      sessionId: data.sessionId,
+      strokes: trimmed,
+      updatedBy: userId,
+    });
+
+    return { ok: true };
+  }
 }
 

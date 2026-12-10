@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarDays, Clock, Video, MapPin,
+  ArrowLeft, CalendarDays, CalendarPlus, Clock, Video, MapPin,
   CheckCircle2, CalendarClock, X, Star, AlertCircle, Flag,
 } from 'lucide-react';
 import {
@@ -10,6 +10,8 @@ import {
 } from '@/components/ui';
 import { JitsiRoomSection } from '@/components/sessions/jitsi-room';
 import { CollaborativePad } from '@/components/sessions/collaborative-pad';
+import { WhiteboardPad } from '@/components/sessions/whiteboard-pad';
+import { SessionResourcesCard } from '@/components/sessions/session-resources';
 import { SessionStudyGuideCard } from '@/components/sessions/session-study-guide';
 import { StarRating } from '@/components/reviews/star-rating';
 import { ReviewFormDialog } from '@/components/reviews/review-form-dialog';
@@ -84,6 +86,28 @@ export default function SessionDetailPage() {
     }
   };
 
+  const handleDownloadCalendar = async () => {
+    if (!id) return;
+    try {
+      const token = localStorage.getItem('skillswap_token');
+      const baseUrl = import.meta.env.VITE_API_URL || '/api';
+      const response = await fetch(`${baseUrl}/sessions/${id}/calendar.ics`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) throw new Error('Could not export calendar event');
+      const icsText = await response.text();
+      const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `skillswap-session-${id.slice(0, 8)}.ics`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setError(err.message || 'Failed to download .ics invite');
+    }
+  };
+
   if (isLoading) {
     return <LoadingState message="Loading session details..." />;
   }
@@ -140,6 +164,10 @@ export default function SessionDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={handleDownloadCalendar}>
+            <CalendarPlus className="h-3.5 w-3.5" />
+            Add to Calendar (.ics)
+          </Button>
           {session.status === 'SCHEDULED' && (
             <>
               <Button
@@ -298,6 +326,19 @@ export default function SessionDetailPage() {
         initialNotes={session.collaborativeNotes}
         initialLanguage={session.notesLanguage}
         initialUpdatedAt={session.notesUpdatedAt}
+      />
+
+      {/* Real-time Collaborative Whiteboard */}
+      <WhiteboardPad
+        sessionId={session.id}
+        initialStrokes={session.whiteboardData}
+      />
+
+      {/* Session Study Vault */}
+      <SessionResourcesCard
+        sessionId={session.id}
+        initialResources={session.resources}
+        onUpdated={loadSession}
       />
 
       {/* AI Post-Session Study Guide & Interactive Quiz */}

@@ -462,4 +462,102 @@ export class CreditsService {
       },
     };
   }
+
+  /**
+   * Compute real XP, rank tier, weekly streaks, and a 16-week (112-day) activity heatmap.
+   */
+  async getActivityMetrics(userId: string) {
+    const today = new Date();
+    const totalDays = 112; // 16 weeks
+    const startDate = new Date(today);
+    startDate.setDate(today.getDate() - (totalDays - 1));
+    startDate.setHours(0, 0, 0, 0);
+
+    const [sessions, reviews, passedQuizzes] = await Promise.all([
+      this.prisma.session.findMany({
+        where: {
+          status: SessionStatus.COMPLETED,
+          OR: [{ teacherId: userId }, { learnerId: userId }],
+        },
+        select: { teacherId: true, learnerId: true, endedAt: true, scheduledAt: true },
+      }),
+      this.prisma.review.findMany({
+        where: { authorId: userId },
+        select: { createdAt: true },
+      }),
+      this.prisma.sessionStudyGuide.findMany({
+        where: {
+          learnerScore: { gte: 80 },
+          session: { OR: [{ teacherId: userId }, { learnerId: userId }] },
+        },
+        select: { completedAt: true, updatedAt: true },
+      }),
+    ]);
+
+    const taughtCount = sessions.filter((s) => s.teacherId === userId).length;
+    const learnedCount = sessions.filter((s) => s.learnerId === userId).length;
+    const xp = taughtCount * 50 + learnedCount * 30 + passedQuizzes.length * 25 + reviews.length * 15;
+
+    const tiers = [
+      { name: 'Novice Learner', minXp: 0, nextXp: 100 },
+      { name: 'Apprentice Swapper', minXp: 100, nextXp: 300 },
+      { name: 'Campus Mentor', minXp: 300, nextXp: 600 },
+      { name: 'Distinguished Fellow', minXp: 600, nextXp: null },
+    ];
+    const currentTier =
+      [...tiers].reverse().find((t) => xp >= t.minXp) ?? tiers[0];
+
+    const dayCounts = new Map<string, number>();
+    const addActivityDate = (dt?: Date | null) => {
+      if (!dt) return;
+      const key = new Date(dt).toISOString().slice(0, 10);
+      dayCounts.set(key, (dayCounts.get(key) ?? 0) + 1);
+    };
+
+    for (const s of sessions) addActivityDate(s.endedAt || s.scheduledAt);
+    for (const r of reviews) addActivityDate(r.createdAt);
+    for (const q of passedQuizzes) addActivityDate(q.completedAt || q.updatedAt);
+
+    const heatmap: Array<{ date: string; count: number }> = [];
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(startDate);
+      d.setDate(startDate.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      heatmap.push({ date: key, count: dayCounts.get(key) ?? 0 });
+    }
+
+    // Weekly streaks across the 16-week window (each 7-day chunk is a week)
+    let currentStreakWeeks = 0;
+    let longestStreakWeeks = 0;
+    let runningStreak = 0;
+
+    for (let w = 0; w < 16; w++) {
+      const weekActive = heatmap
+        .slice(w * 7, w * 7 + 7)
+        .some((cell) => cell.count > 0);
+      if (weekActive) {
+        runningStreak += 1;
+        if (runningStreak > longestStreakWeeks) longestStreakWeeks = runningStreak;
+      } else {
+        runningStreak = 0;
+      }
+      if (w === 15) {
+        currentStreakWeeks = runningStreak;
+      }
+    }
+
+    const totalActivities = Array.from(dayCounts.values()).reduce((a, b) => a + b, 0);
+
+    return {
+      xp,
+      tier: currentTier.name,
+      nextTierXp: currentTier.nextXp,
+      currentStreakWeeks,
+      longestStreakWeeks,
+      totalActivities,
+      taughtCount,
+      learnedCount,
+      heatmap,
+    };
+  }
 }

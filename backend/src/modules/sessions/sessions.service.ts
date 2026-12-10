@@ -6,12 +6,15 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ExchangeRequestStatus, Prisma, SessionMode, SessionStatus } from '@prisma/client';
+import { unlink } from 'fs/promises';
+import { basename, join } from 'path';
 import { v4 as uuid } from 'uuid';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EmailService } from '../../common/email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreditsService } from '../credits/credits.service';
 import {
+  AddSessionResourceLinkDto,
   CreateSessionDto,
   QuerySessionsDto,
   RescheduleSessionDto,
@@ -29,6 +32,7 @@ const PUBLIC_USER_SELECT = {
       avatar: true,
       university: true,
       department: true,
+      weeklyAvailability: true,
     },
   },
 };
@@ -52,6 +56,12 @@ const SESSION_INCLUDE = {
     },
   },
   studyGuide: true,
+  resources: {
+    orderBy: { createdAt: 'desc' as const },
+    include: {
+      uploader: { select: PUBLIC_USER_SELECT },
+    },
+  },
 };
 
 @Injectable()
@@ -100,6 +110,47 @@ export class SessionsService {
   private formatUserName(user: { profile?: { firstName: string; lastName: string } | null }): string {
     if (!user?.profile) return 'Student';
     return `${user.profile.firstName} ${user.profile.lastName}`.trim() || 'Student';
+  }
+
+  /**
+   * Prevent double-booking either participant during an overlapping active session.
+   */
+  private async assertNoTimeConflict(
+    tx: Prisma.TransactionClient,
+    params: {
+      teacherId: string;
+      learnerId: string;
+      scheduledAt: Date;
+      durationMinutes: number;
+      excludeSessionId?: string;
+    },
+  ) {
+    if (!tx.session?.findMany) return;
+
+    const newStart = params.scheduledAt.getTime();
+    const newEnd = newStart + Math.max(params.durationMinutes || 60, 15) * 60 * 1000;
+
+    const nearby = await tx.session.findMany({
+      where: {
+        id: params.excludeSessionId ? { not: params.excludeSessionId } : undefined,
+        status: { in: [SessionStatus.SCHEDULED, SessionStatus.IN_PROGRESS] },
+        OR: [
+          { teacherId: { in: [params.teacherId, params.learnerId] } },
+          { learnerId: { in: [params.teacherId, params.learnerId] } },
+        ],
+      },
+      select: { id: true, scheduledAt: true, duration: true },
+    });
+
+    for (const s of nearby) {
+      const start = new Date(s.scheduledAt).getTime();
+      const end = start + Math.max(s.duration ?? 60, 15) * 60 * 1000;
+      if (newStart < end && newEnd > start) {
+        throw new BadRequestException(
+          'Time conflict: one of the participants already has another session scheduled during this time.',
+        );
+      }
+    }
   }
 
   async create(userId: string, dto: CreateSessionDto) {
@@ -153,6 +204,13 @@ export class SessionsService {
       }
 
       const { meetingLink, meetingRoom } = this.resolveMeetingFields(dto.mode, dto.meetingLink);
+
+      await this.assertNoTimeConflict(tx, {
+        teacherId,
+        learnerId,
+        scheduledAt: scheduledDate,
+        durationMinutes: dto.duration ?? 60,
+      });
 
       const session = await tx.session.create({
         data: {
@@ -341,6 +399,15 @@ export class SessionsService {
       }
 
       const nextMode = dto.mode ?? existing.mode;
+      const nextDuration = dto.duration ?? existing.duration ?? 60;
+
+      await this.assertNoTimeConflict(tx, {
+        teacherId: existing.teacherId,
+        learnerId: existing.learnerId,
+        scheduledAt: scheduledDate,
+        durationMinutes: nextDuration,
+        excludeSessionId: existing.id,
+      });
       const nextLocation =
         dto.location !== undefined ? dto.location.trim() : existing.location;
 
@@ -603,6 +670,135 @@ export class SessionsService {
         notesUpdatedAt: true,
       },
     });
+  }
+
+  private async assertSessionParticipant(userId: string, id: string) {
+    const session = await this.prisma.session.findUnique({
+      where: { id },
+      include: SESSION_INCLUDE,
+    });
+    if (!session) {
+      throw new NotFoundException('Session not found');
+    }
+    if (session.teacherId !== userId && session.learnerId !== userId) {
+      throw new ForbiddenException('You do not have permission to access this session');
+    }
+    return session;
+  }
+
+  async updateWhiteboard(
+    userId: string,
+    id: string,
+    strokes: Array<Record<string, any>>,
+  ) {
+    await this.assertSessionParticipant(userId, id);
+    return this.prisma.session.update({
+      where: { id },
+      data: { whiteboardData: strokes.slice(0, 2000) as any },
+      select: { id: true, whiteboardData: true },
+    });
+  }
+
+  async addResourceLink(userId: string, id: string, dto: AddSessionResourceLinkDto) {
+    await this.assertSessionParticipant(userId, id);
+    return this.prisma.sessionResource.create({
+      data: {
+        sessionId: id,
+        uploaderId: userId,
+        title: dto.title.trim(),
+        type: 'LINK',
+        url: dto.url.trim(),
+      },
+      include: { uploader: { select: PUBLIC_USER_SELECT } },
+    });
+  }
+
+  async addResourceFile(
+    userId: string,
+    id: string,
+    title: string,
+    file: Express.Multer.File,
+  ) {
+    await this.assertSessionParticipant(userId, id);
+    const cleanTitle = title?.trim() || file.originalname;
+    return this.prisma.sessionResource.create({
+      data: {
+        sessionId: id,
+        uploaderId: userId,
+        title: cleanTitle.slice(0, 120),
+        type: 'FILE',
+        url: `/uploads/resources/${file.filename}`,
+        fileName: file.originalname,
+        fileSize: file.size,
+      },
+      include: { uploader: { select: PUBLIC_USER_SELECT } },
+    });
+  }
+
+  async deleteResource(userId: string, sessionId: string, resourceId: string) {
+    await this.assertSessionParticipant(userId, sessionId);
+    const resource = await this.prisma.sessionResource.findUnique({
+      where: { id: resourceId },
+    });
+    if (!resource || resource.sessionId !== sessionId) {
+      throw new NotFoundException('Session resource not found');
+    }
+
+    if (resource.type === 'FILE' && resource.url.startsWith('/uploads/resources/')) {
+      const filename = basename(resource.url);
+      if (filename) {
+        const fullPath = join(process.cwd(), 'uploads', 'resources', filename);
+        await unlink(fullPath).catch(() => undefined);
+      }
+    }
+
+    await this.prisma.sessionResource.delete({ where: { id: resourceId } });
+    return { deleted: true, id: resourceId };
+  }
+
+  async buildCalendarIcs(userId: string, id: string): Promise<string> {
+    const session = await this.assertSessionParticipant(userId, id);
+    const start = new Date(session.scheduledAt);
+    const end = new Date(start.getTime() + (session.duration ?? 60) * 60 * 1000);
+
+    const toIcsDate = (d: Date) =>
+      d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const escapeIcs = (text: string) =>
+      text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+
+    const teacherName = this.formatUserName(session.teacher);
+    const learnerName = this.formatUserName(session.learner);
+    const summary = `SkillSwap: ${session.skill?.name || 'Skill Session'}`;
+    const location =
+      session.mode === SessionMode.ONLINE
+        ? session.meetingLink || 'Online (Jitsi Meet)'
+        : session.location || 'In-Person';
+    const description = [
+      `Skill: ${session.skill?.name || 'Peer Learning'}`,
+      `Teacher: ${teacherName}`,
+      `Learner: ${learnerName}`,
+      session.meetingLink ? `Join Link: ${session.meetingLink}` : '',
+      session.notes ? `Notes: ${session.notes}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//SkillSwap//Peer Skill Exchange//EN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:skillswap-session-${session.id}@skillswap.local`,
+      `DTSTAMP:${toIcsDate(new Date())}`,
+      `DTSTART:${toIcsDate(start)}`,
+      `DTEND:${toIcsDate(end)}`,
+      `SUMMARY:${escapeIcs(summary)}`,
+      `DESCRIPTION:${escapeIcs(description)}`,
+      `LOCATION:${escapeIcs(location)}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
   }
 }
 

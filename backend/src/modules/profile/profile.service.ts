@@ -124,6 +124,9 @@ export class ProfileService {
     if (dto.linkedin !== undefined) updateData.linkedin = dto.linkedin.trim();
     if (dto.github !== undefined) updateData.github = dto.github.trim();
     if (dto.timezone !== undefined) updateData.timezone = dto.timezone;
+    if (dto.weeklyAvailability !== undefined) {
+      updateData.weeklyAvailability = dto.weeklyAvailability;
+    }
 
     if (user.profile) {
       await this.prisma.profile.update({

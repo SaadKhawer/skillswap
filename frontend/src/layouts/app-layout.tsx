@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button, Avatar } from '@/components/ui';
+import { AiCopilotWidget } from '@/components/ai/ai-copilot-widget';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useSocket } from '@/hooks/use-socket';
@@ -533,6 +534,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <AiCopilotWidget />
     </div>
   );
 }

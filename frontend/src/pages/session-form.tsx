@@ -264,21 +264,49 @@ export default function SessionFormPage() {
                   </Select>
 
                   {selectedExchange && (
-                    <Select
-                      label="Skill focus for this session"
-                      value={form.skillId}
-                      onChange={(e) => update('skillId', e.target.value)}
-                      error={fieldErrors.skillId}
-                    >
-                      <option value={selectedExchange.offeredSkillId}>
-                        {selectedExchange.offeredSkill?.name} (
-                        {selectedExchange.senderId === user?.id ? 'You teach' : 'You learn'})
-                      </option>
-                      <option value={selectedExchange.requestedSkillId}>
-                        {selectedExchange.requestedSkill?.name} (
-                        {selectedExchange.receiverId === user?.id ? 'You teach' : 'You learn'})
-                      </option>
-                    </Select>
+                    <>
+                      <Select
+                        label="Skill focus for this session"
+                        value={form.skillId}
+                        onChange={(e) => update('skillId', e.target.value)}
+                        error={fieldErrors.skillId}
+                      >
+                        <option value={selectedExchange.offeredSkillId}>
+                          {selectedExchange.offeredSkill?.name} (
+                          {selectedExchange.senderId === user?.id ? 'You teach' : 'You learn'})
+                        </option>
+                        <option value={selectedExchange.requestedSkillId}>
+                          {selectedExchange.requestedSkill?.name} (
+                          {selectedExchange.receiverId === user?.id ? 'You teach' : 'You learn'})
+                        </option>
+                      </Select>
+
+                      {(() => {
+                        const partner =
+                          selectedExchange.senderId === user?.id
+                            ? selectedExchange.receiver
+                            : selectedExchange.sender;
+                        const slots = partner?.profile?.weeklyAvailability;
+                        if (!Array.isArray(slots) || slots.length === 0) return null;
+                        return (
+                          <div className="rounded-xl border border-primary-100 bg-primary-50/50 p-3 dark:border-primary-900/40 dark:bg-primary-950/20">
+                            <p className="text-xs font-semibold text-primary-800 dark:text-primary-300">
+                              Partner&apos;s Weekly Free Slots
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {slots.map((s, idx) => (
+                                <span
+                                  key={idx}
+                                  className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-surface-700 shadow-soft dark:bg-surface-900 dark:text-surface-200"
+                                >
+                                  {s.day} {s.startTime}–{s.endTime}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </>
                   )}
                 </>
               )}
