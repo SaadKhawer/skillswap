@@ -154,3 +154,63 @@
     @apply text-xs font-normal;
   }
 }
+
+/* ── Liquid Auth Panel Morphing & Orbit Bubble Animations ── */
+@keyframes liquid-bubble-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes liquid-bubble-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-16px, 14px, 0) scale(0.95);
+  }
+}
+
+@keyframes liquid-bubble-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10px, 16px, 0) scale(1.08);
+  }
+}
+
+.liquid-blob-path {
+  transition: d 0.85s cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+.liquid-bubble-1 {
+  animation: liquid-bubble-a 7s ease-in-out infinite;
+}
+
+.liquid-bubble-2 {
+  animation: liquid-bubble-b 9s ease-in-out infinite;
+}
+
+.liquid-bubble-3 {
+  animation: liquid-bubble-c 10s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-blob-path {
+    transition: none !important;
+  }
+  .liquid-panel-track,
+  .liquid-form-fade {
+    transition-property: opacity !important;
+    transition-duration: 200ms !important;
+  }
+  .liquid-bubble-1,
+  .liquid-bubble-2,
+  .liquid-bubble-3 {
+    animation: none !important;
+  }
+}

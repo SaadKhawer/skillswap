@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  User as UserIcon, Mail, Lock, Eye, EyeOff, AlertCircle,
+  User as UserIcon, Mail, Lock, AlertCircle,
   GraduationCap, ArrowLeft, CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
@@ -14,82 +14,10 @@ import {
   validateSemesterValue,
 } from '@/lib/validation';
 import { PasswordStrengthMeter } from './password-strength-meter';
+import { LiquidAuthPanel } from './liquid-auth-panel';
 
 interface AuthSplitCardProps {
   initialMode?: 'login' | 'register';
-}
-
-function SocialButtons({ mode }: { mode: 'login' | 'register' }) {
-  const [notice, setNotice] = useState('');
-
-  const socials = [
-    {
-      name: 'Google',
-      svg: (
-        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: 'Facebook',
-      svg: (
-        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5Z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: 'GitHub',
-      svg: (
-        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2Z"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: 'LinkedIn',
-      svg: (
-        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M6.94 5a2 2 0 1 1-4-.002 2 2 0 0 1 4 .002ZM7 8.48H3V21h4V8.48Zm6.32 0H9.34V21h3.94v-6.57c0-3.66 4.77-4 4.77 0V21H22v-7.93c0-6.17-7.06-5.94-8.72-2.91l.04-1.68Z"
-          />
-        </svg>
-      ),
-    },
-  ];
-
-  return (
-    <div className="mt-5 text-center">
-      <p className="text-xs text-[#6B7280]">
-        or {mode === 'login' ? 'login' : 'register'} with social platforms
-      </p>
-      <div className="mt-3 flex items-center justify-center gap-3">
-        {socials.map((s) => (
-          <button
-            key={s.name}
-            type="button"
-            aria-label={`${mode === 'login' ? 'Login' : 'Register'} with ${s.name}`}
-            onClick={() => setNotice(`${s.name} OAuth is not configured yet — please use email & password.`)}
-            className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-surface-200 bg-white text-[#111827] transition-all hover:border-[#4F46E5] hover:text-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30"
-          >
-            {s.svg}
-          </button>
-        ))}
-      </div>
-      {notice && <p className="mt-2 text-[11px] text-[#6B7280]">{notice}</p>}
-    </div>
-  );
 }
 
 export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
@@ -106,14 +34,17 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
     setIsRegister(toRegister);
     setLoginError('');
     setRegisterError('');
+    setGoogleNotice('');
     window.history.replaceState(null, '', toRegister ? '/register' : '/login');
   };
 
   // ── Login State ──
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [showLoginPwd, setShowLoginPwd] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [googleNotice, setGoogleNotice] = useState('');
   const [loginFieldErrors, setLoginFieldErrors] = useState<Record<string, string>>({});
   const [loginTouched, setLoginTouched] = useState<{ email?: boolean; password?: boolean }>({});
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -159,13 +90,23 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
     setIsLoggingIn(true);
     try {
       await login(loginEmail.trim(), loginPassword);
+      if (rememberMe) {
+        localStorage.setItem('skillswap_remember_email', loginEmail.trim());
+      } else {
+        localStorage.removeItem('skillswap_remember_email');
+      }
       navigate('/app');
     } catch (err: any) {
-      setLoginError(err.message || 'Login failed. Please check your credentials.');
+      setLoginError(err.message || 'Sign in failed. Please check your credentials.');
     } finally {
       setIsLoggingIn(false);
     }
   };
+
+  useEffect(() => {
+    const saved = localStorage.getItem('skillswap_remember_email');
+    if (saved) setLoginEmail(saved);
+  }, []);
 
   // ── Register State ──
   const [regForm, setRegForm] = useState({
@@ -262,59 +203,201 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
   };
 
   const inputBase =
-    'h-11 w-full rounded-[10px] border border-transparent bg-[#F3F4F6] pl-10 pr-4 text-sm text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/30 transition-all';
+    'h-11 w-full rounded-[10px] border border-surface-200 bg-[#F8FAFC] pl-10 pr-4 text-sm text-[#0F1B3D] placeholder:text-[#6B7280] focus:border-[#FF3D8B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF3D8B]/20 transition-all';
 
   const getValidationRingClass = (touched?: boolean, err?: string, val?: string) => {
-    if (touched && err) return 'border-red-400 bg-red-50/40 focus:ring-red-400/30';
+    if (touched && err) return 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-400/25';
     if (touched && !err && val && val.trim().length > 0) {
-      return 'border-emerald-400 focus:ring-emerald-400/30';
+      return 'border-emerald-400 focus:border-emerald-500 focus:ring-emerald-400/25';
     }
     return '';
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#EEF0FF] to-[#D9DDFF] p-4 sm:p-6">
-      <div className="mb-4 w-full max-w-[920px]">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F3F5FA] p-4 sm:p-6">
+      <div className="mb-4 w-full max-w-[960px]">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B7280] hover:text-[#111827] transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B7280] transition-colors hover:text-[#0F1B3D]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to SkillSwap
         </Link>
       </div>
 
-      {/* Main Split Card */}
-      <div className="relative w-full max-w-[920px] overflow-hidden rounded-[24px] bg-white shadow-modal md:min-h-[560px]">
-        {/* Mobile Top Banner */}
-        <div className="flex flex-col items-center justify-center rounded-b-[32px] bg-[#4F46E5] px-6 py-7 text-center text-white md:hidden">
-          <h2 className="text-2xl font-bold">
-            {isRegister ? 'Welcome Back!' : 'Hello, Welcome!'}
-          </h2>
-          <p className="mt-1.5 text-xs text-primary-100">
-            {isRegister ? 'Already have an account?' : "Don't have an account?"}
-          </p>
-          <button
-            type="button"
-            onClick={() => switchMode(!isRegister)}
-            className="mt-4 rounded-[10px] border-2 border-white bg-transparent px-7 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/50"
-          >
-            {isRegister ? 'Login' : 'Register'}
-          </button>
-        </div>
+      {/* Main Single Split Card */}
+      <div className="relative w-full max-w-[960px] overflow-hidden rounded-[24px] bg-white shadow-modal md:min-h-[600px]">
+        {/* Animated Navy Liquid Panel (Desktop: slides + morphs; Mobile: stacked header) */}
+        <LiquidAuthPanel
+          isRegister={isRegister}
+          onToggleMode={() => switchMode(!isRegister)}
+        />
 
-        {/* Forms Grid (Desktop: side-by-side; Mobile: active form only) */}
-        <div className="grid md:min-h-[560px] md:grid-cols-2">
-          {/* LEFT HALF: Register Form (visible when isRegister) */}
+        {/* Forms Grid: Left = Sign in (!isRegister) | Right = Create account (isRegister) */}
+        <div className="grid md:min-h-[600px] md:grid-cols-2">
+          {/* LEFT HALF: Sign In Form */}
           <div
             className={cn(
-              'flex flex-col justify-center px-6 py-8 sm:px-10 transition-opacity duration-500',
-              isRegister
-                ? 'opacity-100'
-                : 'hidden md:flex md:pointer-events-none md:opacity-0',
+              'liquid-form-fade flex flex-col justify-center px-6 py-8 sm:px-10 md:py-10 md:pr-14 transition-[opacity,transform] duration-500 ease-in-out',
+              !isRegister
+                ? 'translate-y-0 opacity-100 pointer-events-auto'
+                : 'hidden md:flex md:translate-y-3 md:opacity-0 md:pointer-events-none',
             )}
           >
-            <h1 className="text-center text-2xl font-bold text-[#111827]">Register</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F1B3D]">Sign in</h1>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              Enter your account credentials to continue
+            </p>
+
+            {loginError && (
+              <div className="mt-4 flex items-center gap-2 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {loginError}
+              </div>
+            )}
+
+            <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4" noValidate>
+              <div>
+                <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-[#0F1B3D]">
+                  Work email
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
+                  <input
+                    id="login-email"
+                    type="email"
+                    placeholder="Work email"
+                    autoComplete="email"
+                    value={loginEmail}
+                    onChange={(e) => handleLoginChange('email', e.target.value)}
+                    onBlur={() => handleLoginBlur('email')}
+                    className={cn(
+                      inputBase,
+                      'pr-9',
+                      getValidationRingClass(loginTouched.email, loginFieldErrors.email, loginEmail),
+                    )}
+                  />
+                  {loginTouched.email && !loginFieldErrors.email && loginEmail.trim() && (
+                    <CheckCircle2 className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-600" />
+                  )}
+                </div>
+                {loginFieldErrors.email && (
+                  <p className="mt-1 text-[11px] text-red-600">{loginFieldErrors.email}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="login-password" className="mb-1 block text-xs font-medium text-[#0F1B3D]">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
+                  <input
+                    id="login-password"
+                    type={showLoginPwd ? 'text' : 'password'}
+                    placeholder="Password"
+                    autoComplete="current-password"
+                    value={loginPassword}
+                    onChange={(e) => handleLoginChange('password', e.target.value)}
+                    onBlur={() => handleLoginBlur('password')}
+                    className={cn(
+                      inputBase,
+                      'pr-14',
+                      getValidationRingClass(loginTouched.password, loginFieldErrors.password, loginPassword),
+                    )}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPwd((v) => !v)}
+                    className="absolute right-3 top-3 text-xs font-semibold text-[#FF3D8B] hover:text-[#E02975] focus:outline-none"
+                  >
+                    {showLoginPwd ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                {loginFieldErrors.password && (
+                  <p className="mt-1 text-[11px] text-red-600">{loginFieldErrors.password}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[#475569]">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-4 w-4 rounded border-surface-300 text-[#FF3D8B] focus:ring-[#FF3D8B]/40"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="font-medium text-[#0F1B3D] transition-colors hover:text-[#FF3D8B]"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoggingIn}
+                className="h-11 w-full rounded-[10px] bg-[#FF3D8B] text-sm font-semibold text-white shadow-soft transition-all hover:bg-[#E62E7A] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#FF3D8B]/40 disabled:opacity-60"
+              >
+                {isLoggingIn ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+
+            {/* Divider "or" + Outlined Google button */}
+            <div className="my-4 flex items-center gap-3">
+              <div className="h-px flex-1 bg-surface-200" />
+              <span className="text-xs font-medium text-[#6B7280]">or</span>
+              <div className="h-px flex-1 bg-surface-200" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setGoogleNotice('Google OAuth is not configured yet — please sign in with your email & password.')
+              }
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-[10px] border border-surface-300 bg-white text-sm font-medium text-[#0F1B3D] transition-colors hover:border-[#0F1B3D] hover:bg-surface-50 focus:outline-none focus:ring-2 focus:ring-[#0F1B3D]/20"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53Z"
+                />
+              </svg>
+              Sign up with Google
+            </button>
+            {googleNotice && (
+              <p className="mt-2 text-center text-[11px] text-[#6B7280]">{googleNotice}</p>
+            )}
+          </div>
+
+          {/* RIGHT HALF: Create Account Form */}
+          <div
+            className={cn(
+              'liquid-form-fade flex flex-col justify-center px-6 py-8 sm:px-10 md:py-9 md:pl-14 transition-[opacity,transform] duration-500 ease-in-out',
+              isRegister
+                ? 'translate-y-0 opacity-100 pointer-events-auto'
+                : 'hidden md:flex md:-translate-y-3 md:opacity-0 md:pointer-events-none',
+            )}
+          >
+            <h1 className="text-2xl font-bold tracking-tight text-[#0F1B3D]">Create account</h1>
+            <p className="mt-1 text-xs text-[#6B7280]">
+              Join SkillSwap to teach what you know and learn from peers
+            </p>
 
             {registerError && (
               <div className="mt-4 flex items-center gap-2 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -323,7 +406,7 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
               </div>
             )}
 
-            <form onSubmit={handleRegisterSubmit} className="mt-5 space-y-3" noValidate>
+            <form onSubmit={handleRegisterSubmit} className="mt-4 space-y-3" noValidate>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
                   <label htmlFor="reg-first" className="sr-only">First name</label>
@@ -371,13 +454,13 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
               </div>
 
               <div>
-                <label htmlFor="reg-email" className="sr-only">Email</label>
+                <label htmlFor="reg-email" className="sr-only">Work email</label>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
                   <input
                     id="reg-email"
                     type="email"
-                    placeholder="Email address"
+                    placeholder="Work email"
                     autoComplete="email"
                     value={regForm.email}
                     onChange={(e) => updateReg('email', e.target.value)}
@@ -404,24 +487,23 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
                   <input
                     id="reg-password"
                     type={showRegPwd ? 'text' : 'password'}
-                    placeholder="Strong password (8+ chars, A-Z, 0-9, !@#)"
+                    placeholder="Password (8+ chars, A-Z, 0-9, !@#)"
                     autoComplete="new-password"
                     value={regForm.password}
                     onChange={(e) => updateReg('password', e.target.value)}
                     onBlur={() => handleRegBlur('password')}
                     className={cn(
                       inputBase,
-                      'pr-10',
+                      'pr-14',
                       getValidationRingClass(regTouched.password, regFieldErrors.password, regForm.password),
                     )}
                   />
                   <button
                     type="button"
                     onClick={() => setShowRegPwd((v) => !v)}
-                    aria-label={showRegPwd ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-3 text-[#6B7280] hover:text-[#111827] focus:outline-none"
+                    className="absolute right-3 top-3 text-xs font-semibold text-[#FF3D8B] hover:text-[#E02975] focus:outline-none"
                   >
-                    {showRegPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showRegPwd ? 'Hide' : 'Show'}
                   </button>
                 </div>
                 {!regForm.password && regFieldErrors.password && (
@@ -487,140 +569,14 @@ export function AuthSplitCard({ initialMode = 'login' }: AuthSplitCardProps) {
               <button
                 type="submit"
                 disabled={isRegistering}
-                className="h-11 w-full rounded-[10px] bg-[#4F46E5] text-sm font-semibold text-white transition-all hover:bg-[#4338CA] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 disabled:opacity-60"
+                className="h-11 w-full rounded-[10px] bg-[#FF3D8B] text-sm font-semibold text-white shadow-soft transition-all hover:bg-[#E62E7A] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#FF3D8B]/40 disabled:opacity-60"
               >
-                {isRegistering ? 'Creating account...' : 'Register'}
+                {isRegistering ? 'Creating account...' : 'Create account'}
               </button>
             </form>
-
-            <SocialButtons mode="register" />
           </div>
-
-          {/* RIGHT HALF: Login Form (visible when !isRegister) */}
-          <div
-            className={cn(
-              'flex flex-col justify-center px-6 py-10 sm:px-10 transition-opacity duration-500',
-              !isRegister
-                ? 'opacity-100'
-                : 'hidden md:flex md:pointer-events-none md:opacity-0',
-            )}
-          >
-            <h1 className="text-center text-2xl font-bold text-[#111827]">Login</h1>
-
-            {loginError && (
-              <div className="mt-4 flex items-center gap-2 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-700">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                {loginError}
-              </div>
-            )}
-
-            <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4" noValidate>
-              <div>
-                <label htmlFor="login-email" className="sr-only">Email address</label>
-                <div className="relative">
-                  <UserIcon className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
-                  <input
-                    id="login-email"
-                    type="email"
-                    placeholder="Email address"
-                    autoComplete="email"
-                    value={loginEmail}
-                    onChange={(e) => handleLoginChange('email', e.target.value)}
-                    onBlur={() => handleLoginBlur('email')}
-                    className={cn(
-                      inputBase,
-                      'pr-9',
-                      getValidationRingClass(loginTouched.email, loginFieldErrors.email, loginEmail),
-                    )}
-                  />
-                  {loginTouched.email && !loginFieldErrors.email && loginEmail.trim() && (
-                    <CheckCircle2 className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-600" />
-                  )}
-                </div>
-                {loginFieldErrors.email && (
-                  <p className="mt-1 text-[11px] text-red-600">{loginFieldErrors.email}</p>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="login-password" className="sr-only">Password</label>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#6B7280]" />
-                  <input
-                    id="login-password"
-                    type={showLoginPwd ? 'text' : 'password'}
-                    placeholder="Password"
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => handleLoginChange('password', e.target.value)}
-                    onBlur={() => handleLoginBlur('password')}
-                    className={cn(
-                      inputBase,
-                      'pr-10',
-                      getValidationRingClass(loginTouched.password, loginFieldErrors.password, loginPassword),
-                    )}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginPwd((v) => !v)}
-                    aria-label={showLoginPwd ? 'Hide password' : 'Show password'}
-                    className="absolute right-3 top-3 text-[#6B7280] hover:text-[#111827] focus:outline-none"
-                  >
-                    {showLoginPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {loginFieldErrors.password && (
-                  <p className="mt-1 text-[11px] text-red-600">{loginFieldErrors.password}</p>
-                )}
-              </div>
-
-              <div className="text-center">
-                <Link
-                  to="/forgot-password"
-                  className="text-xs font-medium text-[#6B7280] hover:text-[#4F46E5] transition-colors"
-                >
-                  Forgot Password?
-                </Link>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoggingIn}
-                className="h-11 w-full rounded-[10px] bg-[#4F46E5] text-sm font-semibold text-white transition-all hover:bg-[#4338CA] focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/40 disabled:opacity-60"
-              >
-                {isLoggingIn ? 'Signing in...' : 'Login'}
-              </button>
-            </form>
-
-            <SocialButtons mode="login" />
-          </div>
-        </div>
-
-        {/* Desktop Sliding Colored Overlay Panel */}
-        <div
-          className={cn(
-            'hidden md:flex absolute inset-y-0 left-0 w-1/2 flex-col items-center justify-center bg-[#4F46E5] px-10 text-center text-white transition-all duration-[600ms] ease-in-out z-20',
-            isRegister
-              ? 'translate-x-full rounded-l-[140px] rounded-r-none'
-              : 'translate-x-0 rounded-r-[140px] rounded-l-none',
-          )}
-        >
-          <h2 className="text-3xl font-bold tracking-tight">
-            {isRegister ? 'Welcome Back!' : 'Hello, Welcome!'}
-          </h2>
-          <p className="mt-2.5 text-sm text-primary-100">
-            {isRegister ? 'Already have an account?' : "Don't have an account?"}
-          </p>
-          <button
-            type="button"
-            onClick={() => switchMode(!isRegister)}
-            className="mt-6 rounded-[10px] border-2 border-white bg-transparent px-10 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/50"
-          >
-            {isRegister ? 'Login' : 'Register'}
-          </button>
         </div>
       </div>
     </div>
   );
 }
-
